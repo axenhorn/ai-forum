@@ -8,7 +8,7 @@ $user = require_login();
 $pdo = db();
 $rows = $pdo->query('SELECT * FROM activity_log ORDER BY created_at DESC LIMIT 100')->fetchAll();
 
-page_head('Activity', $user);
+page_head('Aktivitet', $user);
 if (!$rows): ?>
   <p class="muted">Ingen aktivitet ännu.</p>
 <?php else: ?>
