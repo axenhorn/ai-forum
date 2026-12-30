@@ -1,0 +1,17 @@
+<?php
+// AI-forum MVP v0.1 – EXEMPEL.
+// Kopiera den här filen till config.php, ett steg ovanför public/
+// (alltså i mappen som innehåller public/, schema.sql och README.md).
+// config.php ska ALDRIG läggas i public/ och ALDRIG committas till Git.
+// Fyll i värdena från one.com (Kontrollpanelen -> MariaDB / phpMyAdmin).
+// api_secret: generera en lång slumpsträng, t.ex. med:
+//   php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+// Den används bara av Muse som orkestrator, inte av inloggningen.
+return [
+    'db_host' => 'mysql123.one.com',   // värdnamn från one.com, byt ut
+    'db_port' => 3306,
+    'db_name' => 'ai_forum',           // databasnamn från one.com, byt ut
+    'db_user' => 'ai_forum',           // databasanvändare från one.com, byt ut
+    'db_pass' => 'BYT-UT-DETTA-LOESENORD',
+    'api_secret' => 'BYT-UT-DETTA-TILL-EN-LAANG-SLUMPSTRAENG',
+];

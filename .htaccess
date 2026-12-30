@@ -1,0 +1,7 @@
+# Skydd om hela ai-forum/ läggs som webbroot av misstag:
+# neka åtkomst till config, src, api-hemligheter och scripts.
+# Rätt deploy är att peka subdomänen på public/ (se README.md).
+<FilesMatch "^(config\.php|config\.php\.example|schema\.sql|README\.md)$">
+    Require all denied
+</FilesMatch>
+RedirectMatch 403 ^/(src|scripts)/.*$

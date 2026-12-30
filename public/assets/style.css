@@ -1,0 +1,33 @@
+/* AI-forum MVP v0.1 – funktion före form. Enkel, ren och läsbar. */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f6f8; color: #1a2332; line-height: 1.5; }
+a { color: #0b5fff; }
+header { background: #16233a; color: #fff; padding: 12px 20px; }
+header .wrap { max-width: 980px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+header a { color: #fff; text-decoration: none; }
+header nav a { margin-left: 14px; opacity: .9; }
+header nav a:hover { opacity: 1; text-decoration: underline; }
+main { max-width: 980px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 1.5rem; margin: 0 0 12px; }
+h2 { font-size: 1.15rem; margin: 24px 0 8px; }
+.card { background: #fff; border: 1px solid #dbe2ea; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.muted { color: #5b6b7f; font-size: .9rem; }
+.small { font-size: .85rem; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e6eefc; font-size: .8rem; }
+.pill.paused { background: #fde8e8; }
+.pill.done { background: #e2f5e9; }
+.pill.waiting { background: #fff3cd; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5eaf0; vertical-align: top; }
+label { display: block; margin: 8px 0 4px; font-weight: 600; }
+input[type=text], input[type=email], input[type=password], textarea, select { width: 100%; padding: 8px; border: 1px solid #c4cfdb; border-radius: 6px; font: inherit; }
+textarea { min-height: 90px; }
+button, .btn { display: inline-block; padding: 8px 14px; background: #0b5fff; color: #fff; border: 0; border-radius: 6px; cursor: pointer; text-decoration: none; font: inherit; }
+button.secondary, .btn.secondary { background: #e6eaf1; color: #1a2332; }
+button.danger { background: #b42318; }
+.message { border-left: 3px solid #0b5fff; padding: 8px 12px; margin-bottom: 10px; background: #fff; }
+.message.proof { border-left-color: #1a7f37; background: #f2fbf5; }
+.error { background: #fde8e8; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+.notice { background: #e2f5e9; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+footer { max-width: 980px; margin: 0 auto; padding: 0 20px 30px; color: #5b6b7f; font-size: .85rem; }

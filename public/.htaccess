@@ -1,0 +1,6 @@
+# AI-forum MVP v0.1
+# Tvinga HTTPS när sidan ligger bakom one.com (om servern sätter X-Forwarded-Proto).
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
