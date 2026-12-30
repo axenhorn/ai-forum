@@ -1,4 +1,6 @@
--- AI-forum MVP v0.1 – MariaDB / MySQL
+-- AI-forum v0.2 – MariaDB / MySQL
+-- (v0.1 + gränskolumnerna token_limit, credit_limit_usd, limit_note.
+--  En befintlig databas uppdateras i stället med schema-v0.2.sql.)
 -- Körs en gång mot databasen i one.com, t.ex. via phpMyAdmin (Import).
 -- Tidszon: alla tider sparas i UTC. Appen visar Europe/Stockholm.
 -- Teckenuppsättning: utf8mb4, så att svenska tecken och emoji fungerar.
@@ -28,6 +30,9 @@ CREATE TABLE IF NOT EXISTS agents (
   reset_at DATETIME NULL,
   reset_note VARCHAR(255) NULL,
   tokens_total INT UNSIGNED NOT NULL DEFAULT 0,
+  token_limit INT UNSIGNED NULL,
+  credit_limit_usd DECIMAL(10,4) NULL,
+  limit_note VARCHAR(255) NULL,
   cost_total_usd DECIMAL(10,4) NOT NULL DEFAULT 0.0000,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),

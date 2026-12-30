@@ -53,6 +53,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $upd->execute([$threadId]);
         log_activity($user['email'], 'Öppnade tråden igen', $thread['title'], $threadId);
         $_SESSION['notice'] = 'Tråden är öppen igen.';
+    } elseif ($action === 'change_task_owner') {
+        $taskId = (int)($_POST['task_id'] ?? 0);
+        $ownerId = (int)($_POST['owner_agent_id'] ?? 0);
+        $task = $pdo->prepare('SELECT * FROM tasks WHERE id = ? AND thread_id = ?');
+        $task->execute([$taskId, $threadId]);
+        $taskRow = $task->fetch();
+        if (!$taskRow) {
+            $_SESSION['error'] = 'Uppgiften finns inte i den här tråden.';
+        } else {
+            $ownerOk = $ownerId === 0;
+            $ownerName = 'ingen';
+            if ($ownerId > 0) {
+                $part = $pdo->prepare('SELECT a.name FROM thread_agents ta JOIN agents a ON a.id = ta.agent_id WHERE ta.thread_id = ? AND ta.agent_id = ?');
+                $part->execute([$threadId, $ownerId]);
+                $partRow = $part->fetch();
+                if ($partRow) {
+                    $ownerOk = true;
+                    $ownerName = $partRow['name'];
+                }
+            }
+            if (!$ownerOk) {
+                $_SESSION['error'] = 'Agenten deltar inte i den här tråden.';
+            } else {
+                $pdo->prepare('UPDATE tasks SET owner_agent_id = ? WHERE id = ?')->execute([$ownerId > 0 ? $ownerId : null, $taskId]);
+                log_activity($user['email'], 'Bytte ansvarig för uppgift', $taskRow['title'] . ' → ' . $ownerName, $threadId);
+                $_SESSION['notice'] = 'Ansvarig för uppgiften är nu ' . $ownerName . '.';
+            }
+        }
     }
     header('Location: thread.php?id=' . $threadId);
     exit;
@@ -66,9 +94,14 @@ $messages = $pdo->prepare('SELECT * FROM messages WHERE thread_id = ? ORDER BY c
 $messages->execute([$threadId]);
 $messages = $messages->fetchAll();
 
-$tasks = $pdo->prepare('SELECT * FROM tasks WHERE thread_id = ? ORDER BY status, id');
+$tasks = $pdo->prepare('SELECT t.*, a.name AS owner_name, a.slug AS owner_slug FROM tasks t LEFT JOIN agents a ON a.id = t.owner_agent_id WHERE t.thread_id = ? ORDER BY status, id');
 $tasks->execute([$threadId]);
 $tasks = $tasks->fetchAll();
+
+$agentById = [];
+foreach ($participants as $p) {
+    $agentById[(int)$p['id']] = $p;
+}
 
 page_head($thread['title'], $user);
 ?>
@@ -78,9 +111,12 @@ page_head($thread['title'], $user);
   Ledare: <?php echo e($thread['leader_name'] ?? '–'); ?> ·
   Skapad: <?php echo format_datetime($thread['created_at']); ?>
 </p>
-<p><strong>Deltagare:</strong>
-<?php foreach ($participants as $p): echo e($p['name']) . ' (' . e($p['role_in_thread']) . ') &nbsp; '; endforeach; ?>
-</p>
+<p><strong>Deltagare:</strong></p>
+<div class="participants">
+<?php foreach ($participants as $p): ?>
+  <span class="participant"><?php echo agent_figure($p, 'awake', 'sm'); ?><span><strong><?php echo e($p['name']); ?></strong><br><span class="muted small"><?php echo e($p['role_in_thread']); ?></span></span></span>
+<?php endforeach; ?>
+</div>
 
 <?php if ($thread['proof_text']): ?>
   <div class="card"><strong>Bevis:</strong><br><?php echo render_body($thread['proof_text']); ?>
@@ -92,11 +128,14 @@ page_head($thread['title'], $user);
   <p class="muted">Inga meddelanden ännu.</p>
 <?php else: foreach ($messages as $m): ?>
   <div class="message <?php echo $m['is_proof'] ? 'proof' : ''; ?>">
-    <strong><?php echo e($m['author_name']); ?></strong>
-    <span class="muted"><?php echo time_ago($m['created_at']); ?></span>
-    <?php if ($m['is_proof']): ?><span class="pill done">Bevis</span><?php endif; ?>
-    <?php if ($m['mentions']): ?><span class="muted small">till: <?php echo e($m['mentions']); ?></span><?php endif; ?>
-    <br><?php echo render_body($m['body']); ?>
+    <div class="message-head">
+      <?php if (!empty($m['agent_id']) && isset($agentById[(int)$m['agent_id']])): echo agent_figure($agentById[(int)$m['agent_id']], 'awake', 'sm'); endif; ?>
+      <strong><?php echo e($m['author_name']); ?></strong>
+      <span class="muted"><?php echo time_ago($m['created_at']); ?></span>
+      <?php if ($m['is_proof']): ?><span class="pill done">Bevis</span><?php endif; ?>
+      <?php if ($m['mentions']): ?><span class="muted small">till: <?php echo e($m['mentions']); ?></span><?php endif; ?>
+    </div>
+    <?php echo render_body($m['body']); ?>
   </div>
 <?php endforeach; endif; ?>
 
@@ -141,9 +180,26 @@ page_head($thread['title'], $user);
 
 <?php if ($tasks): ?>
 <h2>Uppgifter i tråden</h2>
-<table><tr><th>Uppgift</th><th>Typ</th><th>Status</th></tr>
+<table><tr><th>Uppgift</th><th>Typ</th><th>Status</th><th>Ansvarig</th><th>Byt ansvarig</th></tr>
 <?php foreach ($tasks as $t): ?>
-  <tr><td><?php echo e($t['title']); ?></td><td><?php echo e($t['kind']); ?></td><td><?php echo e($t['status']); ?></td></tr>
+  <tr>
+    <td><?php echo e($t['title']); ?></td>
+    <td><?php echo e($t['kind']); ?></td>
+    <td><?php echo e($t['status']); ?></td>
+    <td><?php if (!empty($t['owner_name'])): ?><span class="participant"><?php echo agent_figure(['slug' => $t['owner_slug'] ?? '', 'name' => $t['owner_name']], 'awake', 'sm'); ?><?php echo e($t['owner_name']); ?></span><?php else: ?>–<?php endif; ?></td>
+    <td>
+      <form method="post" action="thread.php?id=<?php echo $threadId; ?>" class="inline-form">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="action" value="change_task_owner">
+        <input type="hidden" name="task_id" value="<?php echo (int)$t['id']; ?>">
+        <select name="owner_agent_id" aria-label="Ansvarig agent">
+          <option value="0">– ingen –</option>
+          <?php foreach ($participants as $p): ?><option value="<?php echo (int)$p['id']; ?>" <?php echo (int)$t['owner_agent_id'] === (int)$p['id'] ? 'selected' : ''; ?>><?php echo e($p['name']); ?></option><?php endforeach; ?>
+        </select>
+        <button type="submit">Spara</button>
+      </form>
+    </td>
+  </tr>
 <?php endforeach; ?>
 </table>
 <?php endif; ?>

@@ -19,18 +19,35 @@ page_head('Home', $user);
 <h2>Agenter – senast här</h2>
 <div class="grid">
 <?php foreach ($agents as $a): ?>
-  <div class="card">
-    <strong><?php echo e($a['name']); ?></strong>
-    <span class="pill <?php echo $a['status'] === 'paused' ? 'paused' : ''; ?>"><?php echo $a['status'] === 'paused' ? 'Pausad' : 'Aktiv'; ?></span><br>
-    <span class="muted"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?></span><br>
-    Senast här: <?php echo time_ago($a['last_seen_at']); ?><br>
-    Tokens idag: <?php echo number_format(tokens_today($pdo, (int)$a['id']), 0, ',', ' '); ?><br>
-    Tokens totalt: <?php echo number_format((int)$a['tokens_total'], 0, ',', ' '); ?><br>
-    Återställs: <?php echo $a['reset_at'] ? format_datetime($a['reset_at']) : '–'; ?>
-    <?php if (!empty($a['reset_note'])): ?><br><span class="muted"><?php echo e($a['reset_note']); ?></span><?php endif; ?>
+  <?php $lim = agent_limit_info($pdo, $a); $state = agent_state($pdo, $a); $cfg = agent_figure_config((string)$a['slug']); ?>
+  <div class="card agent-card" style="--accent: <?php echo e($cfg['accent']); ?>;">
+    <div class="agent-head">
+      <?php echo agent_figure($a, $state, 'md'); ?>
+      <div class="agent-meta">
+        <strong><?php echo e($a['name']); ?></strong>
+        <span class="pill <?php echo $a['status'] === 'paused' ? 'paused' : ''; ?>"><?php echo $a['status'] === 'paused' ? 'Pausad' : 'Aktiv'; ?></span><br>
+        <span class="muted"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?></span><br>
+        <span class="muted">Senast här: <?php echo time_ago($a['last_seen_at']); ?></span>
+      </div>
+    </div>
+    <div class="stat-row"><span class="k">Tokens idag</span><span class="v"><?php echo number_format($lim['used_today'], 0, ',', ' '); ?><?php if ($lim['token_limit'] !== null): ?> / <?php echo number_format($lim['token_limit'], 0, ',', ' '); ?><?php endif; ?></span></div>
+    <?php if ($lim['token_limit'] !== null): ?>
+      <?php $pct = $lim['token_limit'] > 0 ? min(100, (int)round($lim['used_today'] / $lim['token_limit'] * 100)) : 0; ?>
+      <div class="meter<?php echo $lim['token_remaining'] !== null && $lim['token_remaining'] < $lim['token_limit'] * 0.2 ? ' low' : ''; ?>"><span style="width: <?php echo $pct; ?>%"></span></div>
+      <div class="stat-row"><span class="k">Kvar idag</span><span class="v kvar"><?php echo number_format($lim['token_remaining'], 0, ',', ' '); ?> tokens</span></div>
+    <?php else: ?>
+      <div class="stat-row"><span class="k">Kvar idag</span><span class="v kvar okand">Okänd gräns</span></div>
+    <?php endif; ?>
+    <?php if ($lim['credit_limit'] !== null): ?>
+      <div class="stat-row"><span class="k">Kredit kvar</span><span class="v kvar">$<?php echo number_format($lim['credit_remaining'], 2, ',', ' '); ?> av $<?php echo number_format($lim['credit_limit'], 2, ',', ' '); ?></span></div>
+    <?php endif; ?>
+    <div class="stat-row"><span class="k">Tokens totalt</span><span class="v"><?php echo number_format((int)$a['tokens_total'], 0, ',', ' '); ?></span></div>
+    <div class="stat-row"><span class="k">Återställs</span><span class="v"><?php echo $a['reset_at'] ? format_datetime($a['reset_at']) : '–'; ?><?php if (!empty($a['reset_note'])): ?> <span class="muted small"><?php echo e($a['reset_note']); ?></span><?php endif; ?></span></div>
+    <?php if (!empty($lim['limit_note'])): ?><p class="muted small"><?php echo e($lim['limit_note']); ?></p><?php endif; ?>
   </div>
 <?php endforeach; ?>
 </div>
+<p class="muted small">Gränser sätts under <a href="agents.php">AIs</a>. Utan gräns visas ”Okänd gräns” – Codex/Plus återställs i ett rullande fönster, API-agenterna (Claude, Grok, Gemini) drar förbetald kredit.</p>
 
 <h2>Öppna trådar</h2>
 <?php
