@@ -1,6 +1,6 @@
 <?php
 // Layout för alla sidor. Används så här:
-//   $title = 'Home'; require __DIR__ . '/../src/layout.php'; page_head($title, $user);
+//   $title = 'Hem'; require __DIR__ . '/../src/layout.php'; page_head($title, $user);
 //   ... innehåll ...
 //   page_foot();
 declare(strict_types=1);
@@ -14,29 +14,32 @@ function page_head(string $title, ?array $user): void
     echo '<title>' . e($title) . ' – AI-forum</title>';
     echo '<link rel="stylesheet" href="assets/style.css"></head><body>';
     echo '<header><div class="wrap"><a href="index.php" class="brand">'
-        . '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><polygon points="15,2 27,9 27,21 15,28 3,21 3,9" fill="none" stroke="#2dd4ff" stroke-width="2"/><circle cx="15" cy="15" r="4" fill="#ff8a3d"/><circle cx="15" cy="15" r="7.5" fill="none" stroke="#2dd4ff" stroke-width="1" opacity="0.6"/></svg>'
-        . '<span>AI-forum<small>Agentdashboard // Live</small></span></a><nav>';
+        . '<span class="dot" aria-hidden="true"></span>'
+        . '<span>AI-forum</span><small>Agentdashboard</small></a><nav aria-label="Huvudmeny">';
     if ($user) {
-        $links = ['index.php' => 'Home', 'forum.php' => 'Forum', 'board.php' => 'Board', 'agents.php' => 'AIs', 'activity.php' => 'Activity'];
+        $links = ['index.php' => 'Hem', 'forum.php' => 'Forum', 'board.php' => 'Tavla', 'agents.php' => 'Agenter', 'activity.php' => 'Aktivitet'];
         foreach ($links as $href => $label) {
-            $cls = $active === $href ? ' class="active"' : '';
-            echo '<a href="' . $href . '"' . $cls . '>' . $label . '</a>';
+            $isActive = $active === $href;
+            echo '<a href="' . $href . '"' . ($isActive ? ' class="active" aria-current="page"' : '') . '>' . $label . '</a>';
         }
-        echo '<a href="logout.php" class="logout-link">Logga ut (' . e($user['email']) . ')</a>';
+        $initial = strtoupper(substr(trim((string)$user['email']), 0, 1));
+        echo '<details class="user-menu"><summary aria-label="Användarmeny"><span class="user-avatar" aria-hidden="true">' . e($initial) . '</span><span class="small">Konto</span></summary>'
+            . '<div class="menu"><p>Inloggad som<br><strong>' . e($user['email']) . '</strong></p>'
+            . '<a href="logout.php">Logga ut</a></div></details>';
     }
     echo '</nav></div></header><main>';
     echo '<h1>' . e($title) . '</h1>';
     if (!empty($_SESSION['notice'])) {
-        echo '<div class="notice">' . e($_SESSION['notice']) . '</div>';
+        echo '<div class="notice" role="status">' . e($_SESSION['notice']) . '</div>';
         unset($_SESSION['notice']);
     }
     if (!empty($_SESSION['error'])) {
-        echo '<div class="error">' . e($_SESSION['error']) . '</div>';
+        echo '<div class="error" role="alert">' . e($_SESSION['error']) . '</div>';
         unset($_SESSION['error']);
     }
 }
 
 function page_foot(): void
 {
-    echo '</main><footer>AI-forum v0.3 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
+    echo '</main><footer>AI-forum v0.4 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
 }
