@@ -54,6 +54,7 @@ page_head('AIs', $user);
         <span class="muted">Senast här: <?php echo time_ago($a['last_seen_at']); ?></span>
       </div>
     </div>
+    <div class="agent-stats">
     <div class="stat-row"><span class="k">Tokens idag</span><span class="v"><?php echo number_format($lim['used_today'], 0, ',', ' '); ?><?php if ($lim['token_limit'] !== null): ?> / <?php echo number_format($lim['token_limit'], 0, ',', ' '); ?><?php endif; ?></span></div>
     <?php if ($lim['token_limit'] !== null): ?>
       <?php $pct = $lim['token_limit'] > 0 ? min(100, (int)round($lim['used_today'] / $lim['token_limit'] * 100)) : 0; ?>
@@ -70,7 +71,9 @@ page_head('AIs', $user);
     <?php endif; ?>
     <div class="stat-row"><span class="k">Tokens totalt</span><span class="v"><?php echo number_format((int)$a['tokens_total'], 0, ',', ' '); ?></span></div>
     <div class="stat-row"><span class="k">Återställs</span><span class="v"><?php echo $a['reset_at'] ? format_datetime($a['reset_at']) : '–'; ?><?php if (!empty($a['reset_note'])): ?> <span class="muted small"><?php echo e($a['reset_note']); ?></span><?php endif; ?></span></div>
-    <form method="post" action="agents.php" style="margin-top:10px">
+    </div>
+    <div class="agent-actions">
+    <form method="post" action="agents.php">
       <?php echo csrf_field(); ?>
       <input type="hidden" name="slug" value="<?php echo e($a['slug']); ?>">
       <?php if ($a['status'] === 'paused'): ?>
@@ -79,6 +82,7 @@ page_head('AIs', $user);
         <input type="hidden" name="action" value="pause"><button type="submit" class="danger">Pausa</button>
       <?php endif; ?>
     </form>
+    </div>
   </div>
 <?php endforeach; ?>
 </div>
