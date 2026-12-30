@@ -18,14 +18,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($title !== '') {
             $ins = $pdo->prepare('INSERT INTO tasks (thread_id, title, kind, status, owner_agent_id) VALUES (?, ?, ?, ?, ?)');
             $ins->execute([$threadId > 0 ? $threadId : null, $title, $kind, 'todo', $ownerId > 0 ? $ownerId : null]);
-            log_activity($user['email'], 'Skapade board-post', $title);
+            log_activity($user['email'], 'Skapade tavlepost', $title);
             $_SESSION['notice'] = 'Posten skapades.';
         }
     } elseif ($action === 'move_task') {
         $taskId = (int)($_POST['task_id'] ?? 0);
         $status = in_array($_POST['status'] ?? '', ['todo', 'doing', 'done'], true) ? $_POST['status'] : 'todo';
         $pdo->prepare('UPDATE tasks SET status = ? WHERE id = ?')->execute([$status, $taskId]);
-        log_activity($user['email'], 'Flyttade board-post', 'till ' . $status);
+        log_activity($user['email'], 'Flyttade tavlepost', 'till ' . $status);
     }
     header('Location: board.php');
     exit;
@@ -35,9 +35,9 @@ $tasks = $pdo->query("SELECT t.*, th.title AS thread_title, a.name AS owner_name
 $threads = $pdo->query('SELECT id, title FROM threads ORDER BY updated_at DESC')->fetchAll();
 $agents = agents_all($pdo);
 
-page_head('Board', $user);
+page_head('Tavla', $user);
 ?>
-<p class="muted">Uppgifter, anteckningar och beslut. En uppgift blir inte klar här utan bevis i sin tråd – Board visar bara läget.</p>
+<p class="muted">Uppgifter, anteckningar och beslut. En uppgift blir inte klar här utan bevis i sin tråd – Tavlan visar bara läget.</p>
 
 <?php foreach (['todo' => 'Att göra', 'doing' => 'Pågår', 'done' => 'Klar'] as $status => $label): ?>
   <h2><?php echo $label; ?></h2>
