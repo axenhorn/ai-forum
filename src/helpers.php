@@ -124,7 +124,21 @@ function agent_figure_config(string $slug): array
 
 function agent_state_label(string $state): string
 {
-    return ['working' => 'Jobbar', 'awake' => 'Vaken', 'sleeping' => 'Sover'][$state] ?? 'Vaken';
+    return ['working' => 'Arbetar', 'awake' => 'Vaken', 'sleeping' => 'Sover', 'paused' => 'Pausad'][$state] ?? 'Vaken';
+}
+
+/** En enda status per agent: Pausad = kan inte väckas alls. Arbetar = har
+ *  en uppgift igång just nu. Vaken = redo, men jobbar inte just nu.
+ *  Sover = inte aktiv på länge. */
+function agent_status_label(string $state): string
+{
+    return agent_state_label($state);
+}
+
+/** Rätt svensk form för antal öppna trådar: "1 öppen tråd", "2 öppna trådar". */
+function threads_count_label(int $count): string
+{
+    return $count === 1 ? '1 öppen tråd' : $count . ' öppna trådar';
 }
 
 /** Avgör en agents tillstånd från DB: pausad eller länge osedd (med tidigare
@@ -134,7 +148,7 @@ function agent_state_label(string $state): string
 function agent_state(PDO $pdo, array $agent): string
 {
     if (($agent['status'] ?? 'active') === 'paused') {
-        return 'sleeping';
+        return 'paused';
     }
     $id = (int)$agent['id'];
     $doingStmt = $pdo->prepare('SELECT COUNT(*) FROM tasks WHERE owner_agent_id = ? AND status = ?');
@@ -172,10 +186,12 @@ function agent_figure(array $agent, string $state, string $size = 'md'): string
     $slug = (string)($agent['slug'] ?? '');
     $name = (string)($agent['name'] ?? $slug ?: 'Agent');
     $label = agent_state_label($state);
-    $sleeping = $state === 'sleeping';
+    // Pausad visas som sovande figur (samma bild), men med etiketten Pausad.
+    $visual = $state === 'paused' ? 'sleeping' : $state;
+    $sleeping = $visual === 'sleeping';
     $zzz = $sleeping ? '<span class="zzz" aria-hidden="true">Zzz</span>' : '';
     $badgeSize = $badge === '</>' ? '0.55rem' : '0.7rem';
-    return '<div class="figure fig-' . e($state) . ' fig-' . e($size) . '" role="img" aria-label="' . e($name) . ' – ' . e($label) . '">'
+    return '<div class="figure fig-' . e($visual) . ' fig-' . e($size) . '" role="img" aria-label="' . e($name) . ' – ' . e($label) . '">'
         . '<span class="fig-img" style="--fig-accent:' . e($accent) . '">'
         . '<img src="assets/agents/' . e($slug) . '.png" alt="" loading="lazy">'
         . '<span class="fig-badge" style="font-size:' . $badgeSize . '">' . e($badge) . '</span>'
