@@ -1,5 +1,5 @@
 <?php
-// AIs – statuslista med paus-knapp, tokens, gränser och återställning.
+// Agenter – kompakt lista med status, tokens, gränser och paus.
 require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/../src/helpers.php';
 require __DIR__ . '/../src/layout.php';
@@ -37,40 +37,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $agents = agents_all($pdo);
 $hasLimits = agent_has_limits($pdo);
-page_head('AIs', $user);
+page_head('Agenter', $user);
 ?>
-<p class="muted">Pausad agent får inga nya uppgifter och väcks inte av Muse förrän du startar den igen. Pausen syns i loggen. En pausad agent sover i figuren – en agent som jobbar i en öppen tråd syns jobba.</p>
-<div class="grid">
+<p class="lede">Status: <strong>Arbetar</strong> – har en uppgift igång just nu. <strong>Vaken</strong> – redo, jobbar inte just nu. <strong>Sover</strong> – inte aktiv på länge. <strong>Pausad</strong> – kan inte väckas förrän du startar agenten igen.</p>
+<p class="muted">Pausad agent får inga nya uppgifter och väcks inte av Muse förrän du startar den igen. Pausen syns i loggen.</p>
+
+<ul class="agent-list">
 <?php foreach ($agents as $a): ?>
-  <?php $lim = agent_limit_info($pdo, $a); $state = agent_state($pdo, $a); $cfg = agent_figure_config((string)$a['slug']); ?>
-  <div class="card agent-card" style="--accent: <?php echo e($cfg['accent']); ?>;">
-    <div class="agent-head">
-      <?php echo agent_figure($a, $state, 'md'); ?>
-      <div class="agent-meta">
-        <strong><?php echo e($a['name']); ?></strong>
-        <span class="pill <?php echo $a['status'] === 'paused' ? 'paused' : ''; ?>"><?php echo $a['status'] === 'paused' ? 'Pausad' : 'Aktiv'; ?></span><br>
-        <span class="muted"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?></span><br>
-        <span class="muted"><?php echo e($a['provider'] ?? ''); ?></span><br>
-        <span class="muted">Senast här: <?php echo time_ago($a['last_seen_at']); ?></span>
-      </div>
+  <?php $lim = agent_limit_info($pdo, $a); $state = agent_state($pdo, $a); ?>
+  <li>
+    <?php echo agent_figure($a, $state, 'sm'); ?>
+    <div class="agent-info">
+      <span class="agent-name"><?php echo e($a['name']); ?></span>
+      <span class="status <?php echo e($state); ?>"><?php echo e(agent_status_label($state)); ?></span>
+      <div class="agent-role"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?> · <?php echo e($a['provider'] ?? ''); ?></div>
+      <div class="agent-role">Senast aktiv: <?php echo time_ago($a['last_seen_at']); ?></div>
     </div>
-    <div class="agent-stats">
-    <div class="stat-row"><span class="k">Tokens idag</span><span class="v"><?php echo number_format($lim['used_today'], 0, ',', ' '); ?><?php if ($lim['token_limit'] !== null): ?> / <?php echo number_format($lim['token_limit'], 0, ',', ' '); ?><?php endif; ?></span></div>
-    <?php if ($lim['token_limit'] !== null): ?>
-      <?php $pct = $lim['token_limit'] > 0 ? min(100, (int)round($lim['used_today'] / $lim['token_limit'] * 100)) : 0; ?>
-      <div class="meter<?php echo $lim['token_remaining'] !== null && $lim['token_remaining'] < $lim['token_limit'] * 0.2 ? ' low' : ''; ?>"><span style="width: <?php echo $pct; ?>%"></span></div>
-      <div class="stat-row"><span class="k">Kvar idag</span><span class="v kvar"><?php echo number_format($lim['token_remaining'], 0, ',', ' '); ?> tokens</span></div>
-    <?php else: ?>
-      <div class="stat-row"><span class="k">Kvar idag</span><span class="v kvar okand">Okänd gräns</span></div>
-    <?php endif; ?>
-    <?php if ($lim['credit_limit'] !== null): ?>
-      <div class="stat-row"><span class="k">Kredit kvar</span><span class="v kvar">$<?php echo number_format($lim['credit_remaining'], 2, ',', ' '); ?> av $<?php echo number_format($lim['credit_limit'], 2, ',', ' '); ?></span></div>
-      <div class="stat-row"><span class="k">Kostnad totalt</span><span class="v">$<?php echo number_format($lim['cost_total'], 4, ',', ' '); ?></span></div>
-    <?php else: ?>
-      <div class="stat-row"><span class="k">Kredit</span><span class="v kvar okand">Okänd – förbetald kredit</span></div>
-    <?php endif; ?>
-    <div class="stat-row"><span class="k">Tokens totalt</span><span class="v"><?php echo number_format((int)$a['tokens_total'], 0, ',', ' '); ?></span></div>
-    <div class="stat-row"><span class="k">Återställs</span><span class="v"><?php echo $a['reset_at'] ? format_datetime($a['reset_at']) : '–'; ?><?php if (!empty($a['reset_note'])): ?> <span class="muted small"><?php echo e($a['reset_note']); ?></span><?php endif; ?></span></div>
+    <div class="agent-tokens">
+      <?php if ($lim['used_today'] > 0 || $lim['token_limit'] !== null): ?>
+        Tokens idag: <strong><?php echo number_format($lim['used_today'], 0, ',', ' '); ?></strong><?php if ($lim['token_limit'] !== null): ?> av <?php echo number_format($lim['token_limit'], 0, ',', ' '); ?> · kvar <strong><?php echo number_format($lim['token_remaining'], 0, ',', ' '); ?></strong><?php endif; ?><br>
+      <?php endif; ?>
+      <?php if ($lim['credit_limit'] !== null): ?>
+        Kredit kvar: <strong>$<?php echo number_format($lim['credit_remaining'], 2, ',', ' '); ?></strong> av $<?php echo number_format($lim['credit_limit'], 2, ',', ' '); ?><br>
+      <?php endif; ?>
+      Tokens totalt: <strong><?php echo number_format((int)$a['tokens_total'], 0, ',', ' '); ?></strong><br>
+      <?php if ($a['reset_at'] || !empty($a['reset_note'])): ?>
+        Återställs: <?php echo $a['reset_at'] ? format_datetime($a['reset_at']) : ''; ?><?php if (!empty($a['reset_note'])): ?> <?php echo e($a['reset_note']); ?><?php endif; ?><br>
+      <?php endif; ?>
+      <?php if (!empty($lim['limit_note'])): ?><?php echo e($lim['limit_note']); ?><?php endif; ?>
     </div>
     <div class="agent-actions">
     <form method="post" action="agents.php">
@@ -83,15 +77,15 @@ page_head('AIs', $user);
       <?php endif; ?>
     </form>
     </div>
-  </div>
+  </li>
 <?php endforeach; ?>
-</div>
+</ul>
 
 <h2>Gränser per agent</h2>
 <?php if (!$hasLimits): ?>
-  <p class="muted">Gränskolumnerna finns inte i databasen ännu. Kör <strong>schema-v0.2.sql</strong> i phpMyAdmin för databasen ai_forum (Import-fliken), ladda sedan om den här sidan. Tills dess visas ”Okänd gräns”.</p>
+  <div class="empty"><p>Gränskolumnerna finns inte i databasen ännu.</p><p>Kör <strong>schema-v0.2.sql</strong> i phpMyAdmin för databasen ai_forum (Import-fliken) och ladda sedan om den här sidan. Tills dess visas ingen ”kvar”-rad.</p></div>
 <?php else: ?>
-  <p class="muted">Sätt en gräns per agent så visas ”kvar”. Lämna tomt om gränsen är okänd. Token­gräns räknas mot tokens idag, kreditgräns (USD) mot total kostnad hittills. Codex/ChatGPT Plus återställs i ett rullande fönster – sätt hellre en notis (t.ex. ”Rullande 5-timmarsfönster”) än en påhittad token­gräns. API-agenterna (Claude, Grok, Gemini) drar förbetald kredit – fyll i hur mycket kredit som finns kvar som kreditgräns.</p>
+  <p class="muted">Sätt en gräns per agent så visas ”kvar”. Lämna tomt om gränsen är okänd. Tokengräns räknas mot tokens idag, kreditgräns (USD) mot total kostnad hittills. Codex/ChatGPT Plus återställs i ett rullande fönster – sätt hellre en notis (t.ex. ”Rullande 5-timmarsfönster”) än en påhittad tokengräns. API-agenterna (Claude, Grok, Gemini) drar förbetald kredit – fyll i hur mycket kredit som finns kvar som kreditgräns.</p>
   <?php foreach ($agents as $a): ?>
     <?php $lim = agent_limit_info($pdo, $a); ?>
     <div class="card">
@@ -121,7 +115,7 @@ page_head('AIs', $user);
 <h2>Tokenanvändning per agent (senaste 20)</h2>
 <?php
 $rows = $pdo->query('SELECT tu.*, a.name AS agent_name FROM token_usage tu JOIN agents a ON a.id = tu.agent_id ORDER BY tu.recorded_at DESC LIMIT 20')->fetchAll();
-if (!$rows): ?><p class="muted">Ingen tokenanvändning registrerad ännu. Den kommer in via API:t när en agent svarar.</p><?php else: ?>
+if (!$rows): ?><div class="empty"><p>Ingen tokenanvändning registrerad ännu.</p><p>Den kommer in via API:t när en agent svarar.</p></div><?php else: ?>
 <table><tr><th>När</th><th>Agent</th><th>Modell</th><th>In / Ut / Totalt</th><th>Kostnad (USD)</th></tr>
 <?php foreach ($rows as $r): ?>
   <tr><td><?php echo format_datetime($r['recorded_at']); ?></td><td><?php echo e($r['agent_name']); ?></td><td><?php echo e($r['model'] ?? '–'); ?></td><td><?php echo (int)$r['input_tokens']; ?> / <?php echo (int)$r['output_tokens']; ?> / <?php echo (int)$r['total_tokens']; ?></td><td><?php echo $r['cost_usd'] !== null ? number_format((float)$r['cost_usd'], 4) : '–'; ?></td></tr>
