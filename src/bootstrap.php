@@ -6,6 +6,24 @@ declare(strict_types=1);
 
 date_default_timezone_set('Europe/Stockholm');
 
+// Bara ai.axenhorn.app ska visa forumet. Alla andra värdar, t.ex.
+// ai-forum.axenhorn.se direkt mot webbhotellet, skickas dit.
+// Proxyn (Cloudflare Worker) sätter X-Forwarded-Host till ai.axenhorn.app,
+// så den vägen fastnar inte i omdirigeringen. CLI har ingen värd alls.
+$forwardedHost = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? '';
+$effectiveHost = $forwardedHost !== '' ? $forwardedHost : ($_SERVER['HTTP_HOST'] ?? '');
+if ($effectiveHost !== '' && $effectiveHost !== 'ai.axenhorn.app') {
+    $path = $_SERVER['REQUEST_URI'] ?? '/';
+    if ($path === '/public' || str_starts_with($path, '/public/')) {
+        $path = substr($path, 7);
+        if ($path === '' || $path[0] !== '/') {
+            $path = '/' . $path;
+        }
+    }
+    header('Location: https://ai.axenhorn.app' . $path, true, 308);
+    exit;
+}
+
 $configPath = dirname(__DIR__) . '/config.php';
 if (!file_exists($configPath)) {
     // Fallback för enkel deploy där hela mappen är webbroot:
