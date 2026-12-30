@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 page_head('Logga in', null);
 if ($error): ?><div class="error"><?php echo e($error); ?></div><?php endif; ?>
-<div class="card">
+<div class="card login-card">
   <form method="post" action="login.php">
     <label for="email">E-post</label>
     <input type="email" id="email" name="email" required autocomplete="username">
