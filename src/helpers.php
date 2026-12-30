@@ -102,10 +102,12 @@ function thread_status_label(string $status): string
 }
 
 /* ------------------------------------------------------------------ */
-/* Agentfigurer (v0.2) – små karaktärer, en per agent, blandade kön.   */
-/* Muse (kvinna, långt hår), Codex (man, kort hår), Claude (kvinna,   */
-/* bob), Grok (man, skägg), Gemini (kvinna, knutar). Ren inline-SVG,  */
-/* inga bilder. Status: jobbar / vaken / sover.                        */
+/* Agentfigurer (v0.3) – illustrerade karaktärsporträtt, en per agent, */
+/* i public/assets/agents/<slug>.png. Styliserade arketyper, inte     */
+/* foton av verkliga personer: Muse = lugn western-gunslinger (cyan), */
+/* Codex = skäggig actionhjälte (orange), Claude = martial-arts-      */
+/* mästare (röd), Grok = aikidomästare med långt hår (violett),       */
+/* Gemini = tuff fighter (blå). Status: jobbar / vaken / sover.       */
 /* ------------------------------------------------------------------ */
 
 function agent_figure_config(string $slug): array
@@ -166,55 +168,20 @@ function agent_figure(array $agent, string $state, string $size = 'md'): string
 {
     $cfg = agent_figure_config((string)($agent['slug'] ?? ''));
     $accent = $cfg['accent'];
-    $hair = $cfg['hair'];
-    $skin = $cfg['skin'];
-    $style = $cfg['style'];
     $badge = $cfg['badge'];
-    $name = (string)($agent['name'] ?? $agent['slug'] ?? 'Agent');
+    $slug = (string)($agent['slug'] ?? '');
+    $name = (string)($agent['name'] ?? $slug ?: 'Agent');
     $label = agent_state_label($state);
     $sleeping = $state === 'sleeping';
-    $working = $state === 'working';
-
-    $hairExtra = '';
-    if ($style === 'long') {
-        $hairExtra = '<rect x="35" y="48" width="9" height="42" rx="4.5" fill="' . $hair . '"/><rect x="76" y="48" width="9" height="42" rx="4.5" fill="' . $hair . '"/>';
-    } elseif ($style === 'bob') {
-        $hairExtra = '<rect x="36" y="48" width="9" height="24" rx="4.5" fill="' . $hair . '"/><rect x="75" y="48" width="9" height="24" rx="4.5" fill="' . $hair . '"/>';
-    } elseif ($style === 'buns') {
-        $hairExtra = '<circle cx="38" cy="26" r="8" fill="' . $hair . '"/><circle cx="82" cy="26" r="8" fill="' . $hair . '"/>';
-    }
-    $beard = '';
-    if ($style === 'beard') {
-        $beard = '<path d="M44 62 Q60 86 76 62 Q76 78 60 82 Q44 78 44 62 Z" fill="' . $hair . '"/>';
-    }
-    if ($sleeping) {
-        $eyes = '<line x1="48" y1="54" x2="56" y2="54" stroke="#10202e" stroke-width="2" stroke-linecap="round"/><line x1="64" y1="54" x2="72" y2="54" stroke="#10202e" stroke-width="2" stroke-linecap="round"/>';
-        $mouth = '<circle cx="60" cy="66" r="2.2" fill="#10202e"/>';
-        $zzz = '<text x="86" y="32" class="zzz">Z</text><text x="96" y="20" class="zzz z2">z</text>';
-    } else {
-        $eyes = '<circle cx="52" cy="54" r="2.4" fill="#10202e"/><circle cx="68" cy="54" r="2.4" fill="#10202e"/>';
-        $mouth = '<path d="M54 64 Q60 69 66 64" stroke="#10202e" stroke-width="2" fill="none" stroke-linecap="round"/>';
-        $zzz = '';
-    }
-    $laptop = $working
-        ? '<g><rect x="42" y="102" width="36" height="20" rx="3" fill="#0a1a26" stroke="' . $accent . '" stroke-width="1.5"/><text x="60" y="115" text-anchor="middle" font-size="9" fill="' . $accent . '" font-family="monospace">&lt;/&gt;</text></g>'
-        : '';
-    $badgeSize = $badge === '</>' ? 7 : 10;
-    $svg = '<svg viewBox="0 0 120 132" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
-        . '<ellipse cx="60" cy="42" rx="23" ry="18" fill="' . $hair . '"/>'
-        . $hairExtra
-        . '<rect x="55" y="70" width="10" height="14" fill="' . $skin . '"/>'
-        . '<path d="M28 132 L34 96 Q60 84 86 96 L92 132 Z" fill="' . $accent . '"/>'
-        . '<path d="M52 92 L60 102 L68 92 Q60 88 52 92 Z" fill="#0a1a26" opacity="0.55"/>'
-        . '<circle cx="60" cy="52" r="20" fill="' . $skin . '"/>'
-        . '<ellipse cx="60" cy="40" rx="21" ry="13" fill="' . $hair . '"/>'
-        . $beard
-        . $eyes . $mouth . $zzz . $laptop
-        . '<circle cx="97" cy="106" r="11" fill="#0a1a26" stroke="' . $accent . '" stroke-width="1.5"/>'
-        . '<text x="97" y="110" text-anchor="middle" font-size="' . $badgeSize . '" fill="' . $accent . '" font-family="monospace">' . e($badge) . '</text>'
-        . '</svg>';
+    $zzz = $sleeping ? '<span class="zzz" aria-hidden="true">Zzz</span>' : '';
+    $badgeSize = $badge === '</>' ? '0.55rem' : '0.7rem';
     return '<div class="figure fig-' . e($state) . ' fig-' . e($size) . '" role="img" aria-label="' . e($name) . ' – ' . e($label) . '">'
-        . $svg . '<span class="fig-state">' . e($label) . '</span></div>';
+        . '<span class="fig-img" style="--fig-accent:' . e($accent) . '">'
+        . '<img src="assets/agents/' . e($slug) . '.png" alt="" loading="lazy">'
+        . '<span class="fig-badge" style="font-size:' . $badgeSize . '">' . e($badge) . '</span>'
+        . $zzz
+        . '</span>'
+        . '<span class="fig-state">' . e($label) . '</span></div>';
 }
 
 function agent_figure_for(PDO $pdo, array $agent, string $size = 'md'): string
