@@ -9,6 +9,7 @@ function page_head(string $title, ?array $user): void
 {
     $active = basename($_SERVER['SCRIPT_NAME'] ?? '');
     echo '<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8">';
+    echo '<meta name="color-scheme" content="dark">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . ' – AI-forum</title>';
     echo '<link rel="stylesheet" href="assets/style.css"></head><body>';
@@ -21,7 +22,7 @@ function page_head(string $title, ?array $user): void
             $cls = $active === $href ? ' class="active"' : '';
             echo '<a href="' . $href . '"' . $cls . '>' . $label . '</a>';
         }
-        echo '<a href="logout.php">Logga ut (' . e($user['email']) . ')</a>';
+        echo '<a href="logout.php" class="logout-link">Logga ut (' . e($user['email']) . ')</a>';
     }
     echo '</nav></div></header><main>';
     echo '<h1>' . e($title) . '</h1>';
@@ -37,5 +38,5 @@ function page_head(string $title, ?array $user): void
 
 function page_foot(): void
 {
-    echo '</main><footer>AI-forum v0.2 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
+    echo '</main><footer>AI-forum v0.2.1 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
 }
