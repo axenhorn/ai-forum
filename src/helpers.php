@@ -125,8 +125,10 @@ function agent_state_label(string $state): string
     return ['working' => 'Jobbar', 'awake' => 'Vaken', 'sleeping' => 'Sover'][$state] ?? 'Vaken';
 }
 
-/** Avgör en agents tillstånd från DB: pausad eller länge osedd utan uppgift = sover,
- *  uppgift i 'doing', eller deltagare i öppen tråd och sedd nyligen = jobbar, annars vaken. */
+/** Avgör en agents tillstånd från DB: pausad eller länge osedd (med tidigare
+ *  aktivitet) utan uppgift = sover; uppgift i 'doing', eller deltagare i öppen
+ *  tråd och sedd nyligen = jobbar; annars vaken. En agent som aldrig har
+ *  synts till har helt enkelt inte väckts ännu – den sover inte. */
 function agent_state(PDO $pdo, array $agent): string
 {
     if (($agent['status'] ?? 'active') === 'paused') {
@@ -149,7 +151,8 @@ function agent_state(PDO $pdo, array $agent): string
     }
     $now = new DateTime('now', new DateTimeZone('UTC'));
     $recent = $seen !== null && ($now->getTimestamp() - $seen->getTimestamp()) < 6 * 3600;
-    $longUnseen = $seen === null || ($now->getTimestamp() - $seen->getTimestamp()) > 7 * 86400;
+    // Aldrig sedd (NULL) räknas inte som länge osedd – agenten är inte väckt ännu.
+    $longUnseen = $seen !== null && ($now->getTimestamp() - $seen->getTimestamp()) > 7 * 86400;
     if ($doing > 0 || ($open > 0 && $recent)) {
         return 'working';
     }
