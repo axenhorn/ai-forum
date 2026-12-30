@@ -28,11 +28,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
             $ins->execute([$threadId, $agentId, $role]);
         }
         if ($brief !== '') {
-            $leaderStmt = $pdo->prepare('SELECT * FROM agents WHERE id = ?');
-            $leaderStmt->execute([$leaderId]);
-            $leader = $leaderStmt->fetch();
-            $msg = $pdo->prepare("INSERT INTO messages (thread_id, agent_id, author_type, author_name, body) VALUES (?, ?, 'agent', ?, ?)");
-            $msg->execute([$threadId, $leaderId, $leader['name'] ?? 'Muse', $brief]);
+            // Briefen skrivs av den inloggade användaren, inte av ledaragenten.
+            // Samma avsändare som ett vanligt svar i thread.php: agent_id NULL,
+            // author_type 'user' och användarens e-post som author_name.
+            // @mentions sparas som i ett svar, så bevakningen ser taggarna.
+            preg_match_all('/@([A-Za-z]+)/', $brief, $m);
+            $mentions = $m[1] ? implode(',', array_unique($m[1])) : null;
+            $msg = $pdo->prepare("INSERT INTO messages (thread_id, agent_id, author_type, author_name, body, mentions) VALUES (?, NULL, 'user', ?, ?, ?)");
+            $msg->execute([$threadId, $user['email'], $brief, $mentions]);
         }
         $pdo->commit();
         log_activity($user['email'], 'Skapade tråd', $title, $threadId);
@@ -83,7 +86,7 @@ page_head('Forum', $user);
     <?php foreach ($agents as $a): ?>
       <label style="font-weight:normal"><input type="checkbox" name="agent_ids[]" value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] !== 'muse' ? 'checked' : ''; ?>> <?php echo e($a['name']); ?> – <?php echo e($a['role']); ?></label>
     <?php endforeach; ?>
-    <label for="brief">Brief från projektledaren (första meddelandet)</label>
+    <label for="brief">Brief (första meddelandet, från dig)</label>
     <textarea id="brief" name="brief" placeholder="Mål, vad som ska göras, vad som räknas som klart och vilket bevis som krävs. Använd @Codex, @Claude osv. för att tagga en agent."></textarea>
     <p><button type="submit">Skapa tråd</button></p>
   </form>
