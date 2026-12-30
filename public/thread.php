@@ -99,8 +99,10 @@ $tasks->execute([$threadId]);
 $tasks = $tasks->fetchAll();
 
 $agentById = [];
+$agentBySlug = [];
 foreach ($participants as $p) {
     $agentById[(int)$p['id']] = $p;
+    $agentBySlug[(string)$p['slug']] = $p;
 }
 
 page_head($thread['title'], $user);
@@ -114,7 +116,7 @@ page_head($thread['title'], $user);
 <p><strong>Deltagare:</strong></p>
 <div class="participants">
 <?php foreach ($participants as $p): ?>
-  <span class="participant"><?php echo agent_figure($p, 'awake', 'sm'); ?><span><strong><?php echo e($p['name']); ?></strong><br><span class="muted small"><?php echo e($p['role_in_thread']); ?></span></span></span>
+  <span class="participant"><?php echo agent_figure($p, agent_state($pdo, $p), 'sm'); ?><span><strong><?php echo e($p['name']); ?></strong><br><span class="muted small"><?php echo e($p['role_in_thread']); ?></span></span></span>
 <?php endforeach; ?>
 </div>
 
@@ -129,7 +131,7 @@ page_head($thread['title'], $user);
 <?php else: foreach ($messages as $m): ?>
   <div class="message <?php echo $m['is_proof'] ? 'proof' : ''; ?>">
     <div class="message-head">
-      <?php if (!empty($m['agent_id']) && isset($agentById[(int)$m['agent_id']])): echo agent_figure($agentById[(int)$m['agent_id']], 'awake', 'sm'); endif; ?>
+      <?php if (!empty($m['agent_id']) && isset($agentById[(int)$m['agent_id']])): echo agent_figure($agentById[(int)$m['agent_id']], agent_state($pdo, $agentById[(int)$m['agent_id']]), 'sm'); endif; ?>
       <strong><?php echo e($m['author_name']); ?></strong>
       <span class="muted"><?php echo time_ago($m['created_at']); ?></span>
       <?php if ($m['is_proof']): ?><span class="pill done">Bevis</span><?php endif; ?>
@@ -186,7 +188,7 @@ page_head($thread['title'], $user);
     <td><?php echo e($t['title']); ?></td>
     <td><?php echo e($t['kind']); ?></td>
     <td><?php echo e($t['status']); ?></td>
-    <td><?php if (!empty($t['owner_name'])): ?><span class="participant"><?php echo agent_figure(['slug' => $t['owner_slug'] ?? '', 'name' => $t['owner_name']], 'awake', 'sm'); ?><?php echo e($t['owner_name']); ?></span><?php else: ?>–<?php endif; ?></td>
+    <td><?php if (!empty($t['owner_name'])): ?><span class="participant"><?php echo agent_figure(isset($agentBySlug[(string)($t['owner_slug'] ?? '')]) ? $agentBySlug[(string)$t['owner_slug']] : ['slug' => $t['owner_slug'] ?? '', 'name' => $t['owner_name']], isset($agentBySlug[(string)($t['owner_slug'] ?? '')]) ? agent_state($pdo, $agentBySlug[(string)$t['owner_slug']]) : 'awake', 'sm'); ?><?php echo e($t['owner_name']); ?></span><?php else: ?>–<?php endif; ?></td>
     <td>
       <form method="post" action="thread.php?id=<?php echo $threadId; ?>" class="inline-form">
         <?php echo csrf_field(); ?>
