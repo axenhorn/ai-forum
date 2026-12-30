@@ -38,5 +38,5 @@ function page_head(string $title, ?array $user): void
 
 function page_foot(): void
 {
-    echo '</main><footer>AI-forum v0.2.1 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
+    echo '</main><footer>AI-forum v0.3 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
 }
