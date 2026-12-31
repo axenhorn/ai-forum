@@ -1,361 +1,385 @@
-@font-face {
-  font-family: Geist;
-  src: url(Geist.woff2) format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
+/* AI-forum v0.10 – elegant, lugn, professionell. Mörkt tema, neutrala ytor,
+   en accentfärg, 8 px-rutnät, tunna kanter, enhetliga hörn. Inga gradienter,
+   ingen glöd, inga skuggor. Samma stil på alla sidor. Statustavlan (v0.7)
+   lägger till dämpade semantiska statusfärger och platt animation. v0.8:
+   agenterna högst upp på Hem med snarkning (sover) och lugn arbets-bob
+   (jobbar), samt svarsformulär i "Väntar på ditt svar". v0.9: i kön visas
+   bara den explicita frågan till Christopher (max två meningar). v0.10:
+   pilot för animerade avatarer (tråd 7) – bara Muse/Clint har en
+   animerad muse-working.webp (rök + glöd, 2,8 s loop) som ersätter
+   bobben när han jobbar; övriga agenter behåller PNG + bob. v0.10.1:
+   WebP-filen bytt mot en videobaserad version (256 px, 8 fps, 4 s
+   loop) – röken ringlar sig naturligt i stället för ritade
+   sicksack-band. v0.11: alla sex agenter har nu en animerad
+   *-working.webp (256 px, 8 fps) – Codex/Chuck Norris
+   (ögonbrynslyft + fartstreck), Claude/Bruce Lee (näsdutt +
+   fightblick), Grok/Steven Seagal (glasögonjustering), Gemini/
+   Stallone (sne smirk, 5 s loop) och Christopher/Arnold
+   (huvudvridning + guldpunkt i 3 bildrutor). */
+* { box-sizing: border-box; }
 :root {
-  color-scheme: dark;
-  --bg: #090b0f;
-  --surface: #10131a;
-  --raised: #161a23;
-  --line: rgba(255,255,255,.07);
-  --text: #edeff3;
-  --sub: #8d95a5;
-  --mint: #5ee0c0;
-  --amber: #ffca76;
-  --blue: #8fbbff;
-  --green: #63dea1;
-  --red: #ff9696;
-  --rail: 212px;
-  --gap: 32px;
-  --control: 36px;
-  scroll-padding: 24px;
+  --bg: #0b0e11;
+  --surface: #12161b;
+  --surface-2: #171d24;
+  --border: #242c34;
+  --border-strong: #353f49;
+  --text: #e9ecef;
+  --muted: #9aa6b0;
+  --muted-strong: #c3ccd3;
+  --accent: #63b3a4;
+  --accent-ink: #0b0e11;
+  --accent-soft: rgba(99, 179, 164, 0.12);
+  --danger: #d97a6c;
+  --danger-soft: rgba(217, 122, 108, 0.12);
+  --radius: 8px;
+  --radius-sm: 6px;
+  /* Statustavla (v0.7) – dämpade semantiska statusfärger, minst 5.9:1
+     kontrast mot de mörka bakgrundstonerna. Används sparsamt på små
+     badges, KPI-siffror, översta radmarkering och staplar. */
+  --st-amber-fg: #e5b567; --st-amber-border: #5c4622; --st-amber-bg: #1e1911;
+  --st-blue-fg: #7ab0e0; --st-blue-border: #284259; --st-blue-bg: #111821;
+  --st-teal-fg: #63b3a4; --st-teal-border: #254741; --st-teal-bg: #101b1a;
+  --st-red-fg: #e07a7a; --st-red-border: #592c2c; --st-red-bg: #1f1314;
+  --st-muted-fg: #8b97a6; --st-muted-border: #2a323c; --st-muted-bg: #161a20;
 }
-* { box-sizing: border-box; min-width: 0 }
+html { color-scheme: dark; }
 body {
   margin: 0;
-  padding-left: var(--rail);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 Geist, system-ui, sans-serif;
+  min-height: 100vh;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
-main, footer { max-width: 1440px; margin: auto; padding: 32px var(--gap) }
-main { position: relative; min-height: calc(100dvh - 88px) }
-footer { color: var(--sub); font-size: 12px }
-h1,h2,h3,p,ul { margin: 0 }
-h1,h2,h3,strong,.agent-name { font-weight: 600 }
-h1 { font-size: 28px; letter-spacing: -.035em; margin-bottom: 24px }
-h2,h3 { font-size: 16px; letter-spacing: -.015em; margin: 28px 0 12px }
-p + p, form > p, .card + .card, table + .card { margin-top: 16px }
-p, .message { line-height: 1.6 }
-ul { padding: 0; list-style: none }
-a { color: var(--mint); text-decoration: none }
-p a,.sb-item-meta a,.sb-work-body a,.message a { text-decoration: underline; text-underline-offset: 3px }
-a:hover { text-decoration: underline; text-underline-offset: 3px }
-a,summary,button,input,textarea,select { transition: background-color .15s, color .15s, border-color .15s }
-:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px }
-svg { flex: none; vertical-align: middle }
-.small,small,.when,.agent-role,.agent-meta,.sb-item-meta,.sb-updated,.sb-project-counts { font-size: 12px }
-.muted,.lede,.when,.status-legend,.agent-role,.agent-meta,.sb-item-meta,.sb-updated,.sb-project-counts,.sb-num { color: var(--sub) }
-.muted strong,.lede strong,.status-legend strong { color: #c9cfd9 }
-.card,.empty,.message,.notice,.error,.sb-project,.sb-item,.sb-work {
-  background: var(--surface);
-  border-radius: 10px;
-  padding: 20px;
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Sidhuvud */
+header { background: var(--surface); border-bottom: 1px solid var(--border); }
+header .wrap { max-width: 1360px; margin: 0 auto; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+header a { color: var(--text); text-decoration: none; }
+.brand { display: inline-flex; align-items: baseline; gap: 8px; font-size: 17px; font-weight: 650; }
+.brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); align-self: center; }
+.brand small { font-size: 13px; font-weight: 400; color: var(--muted); }
+header nav { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+header nav a { padding: 8px 12px; border-radius: var(--radius-sm); color: var(--muted); font-size: 14px; }
+header nav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
+header nav a.active { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+/* Användarmeny (details/summary – tangentbordsvänlig, ingen JS) */
+.user-menu { position: relative; margin-left: 8px; }
+.user-menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-sm); }
+.user-menu summary::-webkit-details-marker { display: none; }
+.user-menu summary:hover { background: var(--surface-2); }
+.user-menu summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.user-avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--muted-strong); font-size: 13px; font-weight: 650; text-transform: uppercase; }
+.user-menu .menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 8px; z-index: 20; }
+.user-menu .menu p { margin: 4px 8px 8px; font-size: 13px; color: var(--muted); overflow-wrap: break-word; }
+.user-menu .menu a { display: block; padding: 8px; border-radius: var(--radius-sm); color: var(--text); font-size: 14px; }
+.user-menu .menu a:hover { background: var(--surface-2); text-decoration: none; }
+
+/* Innehåll */
+main { max-width: 1360px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 28px; line-height: 1.25; font-weight: 650; margin: 0 0 8px; }
+h2 { font-size: 17px; line-height: 1.4; font-weight: 650; margin: 32px 0 12px; }
+h2:first-of-type { margin-top: 24px; }
+.lede { color: var(--muted); margin: 0 0 24px; max-width: 72ch; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.card h2, .card h3 { margin-top: 0; }
+.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.muted { color: var(--muted); font-size: 14px; }
+.small { font-size: 13px; }
+.empty { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; color: var(--muted); }
+.empty p { margin: 0 0 8px; }
+.empty p:last-child { margin-bottom: 0; }
+
+/* Godkännande – syns bara när något väntar */
+.approval-banner { background: var(--surface); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 24px; }
+.approval-banner h2 { margin: 0 0 4px; }
+.approval-banner p { margin: 0; color: var(--muted); }
+.approval-banner ul { margin: 8px 0 0; padding-left: 20px; }
+.approval-banner li { margin: 4px 0; }
+
+/* Hem: huvudyta + sidokolumn */
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.home-layout h2 { margin-top: 0; }
+.activity-list { list-style: none; margin: 0; padding: 0; }
+.activity-list li { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.activity-list li:last-child { border-bottom: 0; }
+.activity-list .when { display: block; font-size: 13px; color: var(--muted); }
+.activity-list .what { font-size: 14px; }
+
+/* Status – en enda, tydlig status per agent */
+.status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--muted-strong); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.status.working { color: var(--accent); border-color: rgba(99, 179, 164, 0.5); }
+.status.working::before { background: var(--accent); }
+.status.paused { color: #e8b3ac; border-color: rgba(217, 122, 108, 0.55); }
+.status.paused::before { background: var(--danger); }
+.status.sleeping::before, .status.awake::before { background: var(--muted); }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted-strong); border: 1px solid var(--border-strong); font-size: 13px; font-weight: 600; }
+.pill.done { color: var(--accent); border-color: rgba(99, 179, 164, 0.5); }
+.pill.waiting { color: var(--text); border-color: var(--border-strong); }
+.status-legend { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+
+/* Tabeller */
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { font-size: 13px; font-weight: 650; color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--surface-2); }
+
+/* Formulär */
+label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 14px; }
+input[type=text], input[type=email], input[type=password], input[type=number], textarea, select { width: 100%; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font: inherit; background: var(--bg); color: var(--text); }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+textarea { min-height: 96px; }
+button, .btn { display: inline-block; padding: 9px 16px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--radius-sm); cursor: pointer; text-decoration: none; font: inherit; font-weight: 650; }
+button:hover, .btn:hover { filter: brightness(1.08); text-decoration: none; }
+button:focus-visible, .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+button.secondary, .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); }
+button.secondary:hover, .btn.secondary:hover { border-color: var(--muted); }
+button.danger { background: transparent; color: var(--danger); border: 1px solid rgba(217, 122, 108, 0.55); }
+button.danger:hover { background: var(--danger-soft); }
+
+/* Meddelanden */
+.message { border: 1px solid var(--border); border-left: 3px solid var(--accent); padding: 14px 16px; margin-bottom: 12px; background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; }
+.message.proof { border-left-color: var(--accent); }
+.message-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.error { background: var(--danger-soft); border: 1px solid rgba(217, 122, 108, 0.55); color: #f0c5bf; padding: 12px 16px; border-radius: var(--radius-sm); margin-bottom: 16px; }
+.notice { background: var(--accent-soft); border: 1px solid rgba(99, 179, 164, 0.45); color: #cfe8e2; padding: 12px 16px; border-radius: var(--radius-sm); margin-bottom: 16px; }
+footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
+
+/* Agentfigurer – fast, enhetlig yta. Porträtten (v0.3) rörs inte. */
+.agent-card { display: flex; flex-direction: column; }
+.agent-head { display: flex; gap: 16px; align-items: flex-start; }
+.agent-head .agent-meta { min-width: 0; padding-top: 4px; }
+.agent-head .agent-name { display: block; font-size: 16px; font-weight: 650; }
+.agent-head .agent-role { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: break-word; }
+.agent-head .status { margin-top: 8px; }
+.agent-meta-line { font-size: 13px; color: var(--muted); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.agent-meta-line:empty { display: none; }
+.figure { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 8px; flex: 0 0 92px; width: 92px; }
+.fig-img { position: relative; display: block; width: 92px; height: 101px; border-radius: var(--radius); overflow: hidden; border: 2px solid var(--fig-accent, var(--accent)); }
+.fig-img img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.fig-badge { position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--fig-accent, var(--accent)); color: var(--fig-accent, var(--accent)); font-family: monospace; font-weight: 700; }
+.fig-md .fig-img { width: 92px; height: 101px; }
+.fig-sm .fig-img { width: 44px; height: 48px; border-width: 1px; border-radius: var(--radius-sm); }
+.fig-sm .fig-badge { display: none; }
+.fig-sm .fig-state { display: none; }
+.fig-state { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-strong); font-size: 12px; font-weight: 650; color: var(--muted-strong); }
+.fig-working .fig-state { color: var(--accent); border-color: rgba(99, 179, 164, 0.5); }
+.fig-sleeping { opacity: 0.75; }
+.fig-sleeping .fig-img { transform: rotate(-4deg) translateY(2px); filter: grayscale(0.4); }
+/* Snarkning (v0.8) – tre bokstäver som stiger och tonar ut i tur och
+   ordning. Ligger utanför .fig-img så att de kan stiga ovanför bilden.
+   Pausade figurer snarkar inte (bara etiketten "Pausad"). */
+.snore { position: absolute; top: -4px; right: 0; z-index: 2; pointer-events: none; line-height: 1; }
+.snore-z { display: inline-block; color: var(--muted-strong); font-weight: 700; font-size: 14px; animation: fig-snore 2.4s ease-out infinite; opacity: 0; }
+.snore-z.z2 { font-size: 11px; animation-delay: 0.8s; }
+.snore-z.z3 { font-size: 9px; animation-delay: 1.6s; }
+@keyframes fig-snore { 0% { opacity: 0; transform: translateY(2px) scale(0.9); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1.1); } }
+/* Arbetsanimation (v0.8) – lugn bob i figurens eget tempo (--fig-bob,
+   sätts i agent_figure()) plus en tjockare accentkant nedtill. Platt,
+   ingen glöd eller skugga. */
+.fig-working .fig-img { border-bottom: 3px solid var(--fig-accent, var(--accent)); animation: fig-bob var(--fig-bob, 2.4s) ease-in-out infinite; }
+@keyframes fig-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+/* Animerad avatar (v0.10, pilot Muse/Clint): WebP-lagret ligger dolt
+   ovanpå PNG-filen och visas bara när agenten jobbar. Då stängs bobben
+   av – rörelsen sitter i bilden, inte i figuren. Saknas WebP-filen
+   (övriga agenter) händer inget här alls. */
+/* Specificiteten måste slå ".fig-img img" ovan, annars syns WebP-lagret
+   alltid. */
+.fig-img img.fig-img-work { display: none; position: absolute; inset: 0; }
+.fig-working.fig-has-webp .fig-img { animation: none; }
+.fig-working.fig-has-webp .fig-img-static { display: none; }
+.fig-working.fig-has-webp .fig-img-work { display: block; }
+
+/* Tokenmätare – platt, en accent */
+.meter { height: 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 8px 0 4px; }
+.meter > span { display: block; height: 100%; background: var(--accent); }
+.meter.low > span { background: var(--danger); }
+.stat-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.stat-row:last-child { border-bottom: 0; }
+.stat-row .k { color: var(--muted); font-size: 13px; }
+.stat-row .v { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.kvar { color: var(--text); }
+.kvar.okand { color: var(--muted); font-weight: 400; }
+.participants { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.participant { display: inline-flex; align-items: center; gap: 10px; }
+.inline-form { display: inline-flex; gap: 6px; align-items: center; }
+.inline-form select { width: auto; padding: 6px 8px; }
+.inline-form button { padding: 6px 10px; font-size: 13px; }
+.limit-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; }
+.limit-form label { margin-top: 0; }
+
+/* Agenter – kompakt lista */
+.agent-list { list-style: none; margin: 0 0 16px; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.agent-list > li { display: flex; gap: 16px; align-items: flex-start; padding: 16px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.agent-list > li:last-child { border-bottom: 0; }
+.agent-list .agent-info { min-width: 200px; flex: 1 1 220px; }
+.agent-list .agent-info .agent-name { font-size: 16px; font-weight: 650; }
+.agent-list .agent-info .agent-role { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.agent-list .agent-tokens { flex: 1 1 260px; font-size: 14px; color: var(--muted); }
+.agent-list .agent-tokens strong { color: var(--text); font-weight: 650; }
+.agent-list .agent-actions { flex: none; }
+
+.login-card { max-width: 440px; margin: 24px auto 0; }
+
+/* Statustavla (v0.7) – överst på Hem. Platt, utan gradienter, glöd eller
+   skuggor. 8 px-rutnät, 8 px-hörn, 1 px-kanter, tabular-nums på siffror. */
+.sb { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+.sb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.sb-head h2 { margin: 0; }
+.sb-updated { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sb-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.sb-kpi { display: block; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; color: var(--text); }
+.sb-kpi:hover { text-decoration: none; border-color: var(--border-strong); }
+.sb-kpi .num { display: block; font-size: 28px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.sb-kpi .lbl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 4px; }
+.sb-kpi-amber .num { color: var(--st-amber-fg); }
+.sb-kpi-blue .num { color: var(--st-blue-fg); }
+.sb-kpi-teal .num { color: var(--st-teal-fg); }
+.sb-kpi-red .num { color: var(--st-red-fg); }
+.sb-kpi-amber { background: var(--st-amber-bg); border-color: var(--st-amber-border); }
+.sb-kpi-blue { background: var(--st-blue-bg); border-color: var(--st-blue-border); }
+.sb-kpi-teal { background: var(--st-teal-bg); border-color: var(--st-teal-border); }
+.sb-kpi-red { background: var(--st-red-bg); border-color: var(--st-red-border); }
+.sb-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.sb-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sb-panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.sb-panel h3 { margin: 0 0 12px; font-size: 15px; font-weight: 650; }
+.sb-amber h3 { color: var(--st-amber-fg); }
+.sb-blue h3 { color: var(--st-blue-fg); }
+.sb-teal h3 { color: var(--st-teal-fg); }
+.sb-red h3 { color: var(--st-red-fg); }
+.sb-amber { background: var(--st-amber-bg); border-color: var(--st-amber-border); }
+.sb-blue { background: var(--st-blue-bg); border-color: var(--st-blue-border); }
+.sb-teal { background: var(--st-teal-bg); border-color: var(--st-teal-border); }
+.sb-red { background: var(--st-red-bg); border-color: var(--st-red-border); }
+.sb-item { display: block; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: var(--surface); color: var(--text); }
+.sb-item:last-child { margin-bottom: 0; }
+.sb-item:hover { text-decoration: none; border-color: var(--border-strong); }
+.sb-item-title { display: block; font-weight: 650; }
+.sb-item-meta { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.sb-item-preview { display: block; font-size: 14px; color: var(--muted-strong); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-amber .sb-item { border-left: 3px solid var(--st-amber-fg); }
+.sb-blue .sb-item { border-left: 3px solid var(--st-blue-fg); }
+.sb-warn-warn { border-left: 3px solid var(--st-amber-fg); }
+.sb-warn-crit { border-left: 3px solid var(--st-red-fg); }
+.sb-empty { display: flex; align-items: center; min-height: 40px; padding: 8px 12px; background: var(--st-muted-bg); border: 1px solid var(--st-muted-border); border-radius: var(--radius-sm); color: var(--st-muted-fg); font-size: 14px; }
+.sb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; margin-top: 6px; animation: sb-pulse 1.8s ease-in-out infinite; }
+.sb-work { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 16px 12px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); margin-bottom: 8px; overflow: hidden; }
+.sb-work:last-child { margin-bottom: 0; }
+.sb-activity-track { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: #1b2625; overflow: hidden; }
+.sb-activity-bar { display: block; width: 30%; height: 2px; background: var(--accent); animation: sb-slide 2.2s linear infinite; }
+.sb-work-body { min-width: 0; flex: 1; }
+.sb-work-name { font-weight: 650; }
+.sb-meter { height: 4px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 8px 0 4px; }
+.sb-meter > span { display: block; height: 100%; background: var(--accent); transition: width 240ms ease; }
+.sb-meter.warn > span { background: var(--st-amber-fg); }
+.sb-meter.crit > span { background: var(--st-red-fg); }
+.sb-projects h3 { margin: 0 0 12px; font-size: 15px; font-weight: 650; }
+.sb-project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.sb-project { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.sb-project-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sb-project-head .sb-num { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sb-stack { display: flex; height: 4px; border-radius: 999px; overflow: hidden; background: var(--surface); margin: 12px 0 8px; }
+.sb-seg { height: 100%; transition: width 240ms ease; }
+.seg-approval { background: var(--st-amber-fg); }
+.seg-reply { background: var(--st-blue-fg); }
+.seg-active { background: var(--st-teal-fg); }
+.seg-resting { background: var(--st-muted-fg); }
+.sb-project-counts { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sb-agent-rows { list-style: none; margin: 0 0 16px; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.sb-agent-rows > li { display: flex; gap: 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.sb-agent-rows > li:last-child { border-bottom: 0; }
+.sb-agent-info { min-width: 160px; flex: 1 1 200px; }
+.sb-agent-info .agent-name { display: block; font-size: 15px; font-weight: 650; }
+.sb-agent-info .agent-role { display: block; font-size: 13px; color: var(--muted); }
+.sb-agent-meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Agenter högst upp på Hem (v0.8) – alla sex i en rad på bred skärm. */
+.agents-top { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
+.agent-top { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.agent-top .agent-name { display: block; font-size: 15px; font-weight: 650; }
+.agent-top .agent-role { display: block; font-size: 13px; color: var(--muted); }
+.agent-top .agent-meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* "Väntar på ditt svar" med fråga + svarsformulär (v0.8, v0.9: bara
+   den explicita frågan syns – hela svaret ligger ihopfällt). */
+.sb-reply-item { display: block; }
+.sb-reply-head { display: flex; gap: 12px; align-items: flex-start; }
+.sb-reply-head > div { min-width: 0; flex: 1; }
+.sb-question { margin: 12px 0 4px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 15px; line-height: 1.5; overflow-wrap: break-word; }
+.sb-full-answer { margin: 4px 0 8px; font-size: 14px; }
+.sb-full-answer summary { cursor: pointer; color: var(--muted); }
+.sb-full-body { margin-top: 8px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: break-word; }
+.sb-reply-form { margin-top: 12px; }
+.sb-reply-form label { margin: 8px 0 4px; }
+.sb-reply-form textarea { min-height: 72px; }
+.sb-reply-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 8px; }
+.sb-reply-row > div { flex: 1 1 200px; }
+.sb-reply-row label { margin: 0 0 4px; }
+.sb-reply-row select { width: 100%; }
+
+/* Skapa tråd: inbjuden agent + rolldropdown (v0.8). */
+.invite-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.invite-row label { margin: 0; }
+.invite-row select { width: auto; min-width: 180px; flex: 1 1 180px; max-width: 280px; }
+
+@keyframes sb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes sb-slide { from { transform: translateX(-100%); } to { transform: translateX(333%); } }
+@media (prefers-reduced-motion: reduce) {
+  .sb-dot, .sb-activity-bar { animation: none; }
+  .sb-activity-bar { width: 100%; }
+  .sb-meter > span, .sb-seg { transition: none; }
+  /* v0.8: all figur-animation av – snarkningen döljs helt, arbets-boben
+     stannar (accentkanten nedtill finns kvar som statisk markering). */
+  .snore { display: none; }
+  .fig-working .fig-img { animation: none; }
+  /* v0.10: vid reducerad rörelse visas alltid den statiska PNG-filen,
+     aldrig den animerade WebP-filen. */
+  .fig-working.fig-has-webp .fig-img-work { display: none; }
+  .fig-working.fig-has-webp .fig-img-static { display: block; }
 }
-.notice,.error { margin-bottom: 16px; color: var(--mint) }
-.error { color: var(--red) }
-.empty,.sb-empty { color: var(--sub); font-size: 13px; padding: 12px 16px }
-summary { cursor: pointer; color: #b7bfce; width: fit-content; font-size: 13px; padding: 8px 0 }
-summary:hover { color: var(--text) }
-label { display: block; font-size: 13px; font-weight: 500; margin: 16px 0 6px }
-label:first-child, input[type=hidden] + label { margin-top: 0 }
-input,select,textarea,button,.create > summary {
-  font: inherit;
-  color: inherit;
-  max-width: 100%;
-  min-height: var(--control);
-  border-radius: 6px;
-  padding: 6px 12px;
-  border: 1px solid #636d7e;
-  background: var(--bg);
-}
-input,select,textarea { width: 100% }
-textarea { min-height: 128px; display: block; resize: vertical }
-input::placeholder,textarea::placeholder { color: var(--sub); opacity: 1 }
-select,button,input[type=checkbox],label:has(input[type=checkbox]) { cursor: pointer }
-label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 8px; min-height: var(--control) }
-input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--mint); flex: none }
-input:hover,textarea:hover,select:hover { border-color: var(--sub) }
-input:focus,textarea:focus,select:focus { border-color: var(--mint) }
-button,.create > summary {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  font-size: 13px; font-weight: 600; background: var(--mint); color: var(--bg); border-color: transparent;
-}
-button:hover,.create > summary:hover { background: #89edd6 }
-button.secondary,button.danger,button.quiet { background: transparent; color: var(--text); border-color: #636d7e }
-button.danger { color: var(--red); border-color: #ac6066 }
-button.quiet { border-color: transparent }
-button:is(.secondary,.quiet):hover { background: #252b37 }
-button.danger:hover { background: #3a1c24 }
-button:active,summary:active,nav a:active { filter: brightness(.84) }
-:disabled { opacity: .55; cursor: not-allowed }
-.inline-form { display: flex; align-items: center; gap: 8px }
-.inline-form select { flex: 1 }
-.create { margin-bottom: 20px }
-.create > summary { position: absolute; top: 36px; right: var(--gap) }
-.create[open] > summary svg { transform: rotate(45deg) }
-.create > .card { max-width: 840px }
-.create summary::-webkit-details-marker,.user-menu summary::-webkit-details-marker { display:none }
 
-/* Navigation */
-header { position: fixed; inset: 0 auto 0 0; width: var(--rail); background: var(--surface); border-right: 1px solid var(--line); z-index: 5 }
-.wrap,nav { display: flex; flex-direction: column }
-.wrap { height: 100%; padding: 28px 16px 16px; overflow: auto }
-.brand { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; padding: 0 12px; font-size: 20px; font-weight: 600; letter-spacing: -.03em; color: var(--text) }
-.brand svg { grid-row: span 2; color: var(--mint); width: 24px; height: 24px }
-.brand small { font-weight: 400; color: var(--sub); letter-spacing: 0 }
-nav { flex: 1; gap: 4px; margin-top: 36px }
-nav a,.user-menu summary { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 6px; font-weight: 500; color: #b7bfce }
-nav a:hover,.user-menu summary:hover { background: var(--raised); text-decoration: none; color: var(--text) }
-nav .active { background: #16302f; color: var(--mint) }
-.user-menu { margin-top: auto; position: relative; border-top: 1px solid var(--line); padding-top: 12px }
-.user-menu summary { width: 100% }
-.user-menu .small { font-size: 14px }
-.user-avatar::before { content: attr(data-initial) }
-.user-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #2b3341; color: var(--text) }
-.menu { position: absolute; bottom: 100%; width: 100%; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 13px }
-.menu p { padding: 8px; border-bottom: 1px solid var(--line) }
-.menu a { color: var(--red) }
-
-/* Avatars and states */
-.figure,.portrait { width: 36px; height: 36px; flex: none }
-.fig-img,.fig-img img { display: block; width: 100%; height: 100%; border-radius: inherit }
-.fig-img { border: 1px solid var(--fig-accent); border-radius: 8px }
-.fig-img img,.portrait { object-fit: cover; object-position: center 30% }
-.portrait { border-radius: 6px; width: 28px; height: 28px }
-.fig-state,.fig-badge,.snore { display: none }
-.status,.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #b6bece }
-.pill { background: var(--raised); border-radius: 6px; padding: 3px 8px }
-.working,.in_progress,.done { color: var(--green) }
-.waiting,.waiting_approval { color: var(--amber) }
-.paused,.blocked { color: var(--red) }
-.status:before,.sb-dot { content: ""; background: currentColor; width: 6px; height: 6px; border-radius: 50%; flex: none }
-.sb-dot { color: var(--green); margin-top: 8px }
-.working:before,.sb-dot { animation: pulse 2.6s ease-in-out infinite }
-@keyframes pulse { 50% { opacity: .45 } }
-
-/* Home */
-.sb-head { position: absolute; right: var(--gap); top: 42px }
-.sb-head h2 { margin: 0 }
-.sb-updated a { display: inline-flex; vertical-align: middle; gap: 4px; align-items: center }
-.sb-updated svg { width: 14px }
-.sb-kpis { display: grid; grid-template-columns: repeat(4,1fr); background: var(--surface); border-radius: 10px; margin-bottom: 24px }
-.sb-kpi { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-radius: 10px; color: var(--sub); font-size: 13px }
-.sb-kpi:hover,.sb-item[href]:hover { background: var(--raised); text-decoration: none }
-.sb-kpi .num { font-size: 28px; font-weight: 600; line-height: 1.2 }
-.has-items .lbl { color: #c9cfd9 }
-.sb-kpi-amber,.sb-amber { --tone: var(--amber) }
-.sb-kpi-blue,.sb-blue { --tone: var(--blue) }
-.sb-kpi-teal,.sb-teal { --tone: var(--green) }
-.sb-kpi-red,.sb-red { --tone: var(--red) }
-.has-items,.sb-panel h3 span { color: var(--tone) }
-.sb-grid,.home-layout { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(320px,1fr); gap: 24px }
-.sb-col { display: flex; flex-direction: column; gap: 24px }
-.sb-panel h3,.roster h2 { margin: 0 0 12px; display: flex; align-items: center; gap: 8px }
-.sb-panel h3 span { font-size: 13px }
-.sb-panel:has(.sb-empty) h3,.sb-head h2 { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; max-width: 90%; margin: 0 }
-.sb-empty { border-block: 1px solid var(--line); padding-inline: 0 }
-.sb-item,.sb-work { display: block; padding: 16px }
-.sb-item + .sb-item,.sb-work + .sb-work,.message + .message { margin-top: 8px }
-.sb-item-title,.agent-name,.sb-work-name { color: var(--text); font-weight: 600 }
-.sb-item-meta a { white-space: nowrap }
-.sb-item-meta,.sb-work-body .small { display: block; margin-top: 4px }
-.sb-reply-head,.sb-work,.participant,.participants,.message-head { display: flex; align-items: center; gap: 12px }
-.sb-question { font-size: 16px; font-weight: 500; margin-top: 16px }
-.sb-question strong { color: var(--blue) }
-.sb-full-body,.message { white-space: normal }
-.sb-full-answer[open] { padding-bottom: 12px }
-.sb-reply-form textarea { min-height: 76px }
-.sb-reply-row { display: flex; align-items: end; gap: 12px; margin-top: 12px }
-.sb-reply-row > div { flex: 1 }
-.sb-reply-row label { margin-top: 0 }
-.sb-reply-form p { margin-top: 8px }
-.sb-work { align-items: start; gap: 8px }
-.work-link { display: block }
-.work-time { margin-left: 8px; font-size: 12px }
-.sb-work .portrait { width: 36px; height: 36px }
-.sb-meter,.sb-stack { height: 4px; border-radius: 4px; background: #343c4d; display: flex; overflow: hidden; margin: 8px 0 }
-.sb-meter span,.seg-active { background: var(--green) }
-.sb-meter:not(.ok) span { background: var(--red) }
-.seg-approval { background: var(--amber) }
-.seg-reply { background: var(--blue) }
-.sb-red .sb-item-title { color: var(--red) }
-.roster { position: relative }
-.roster details summary,.legend summary { position: absolute; top: 0; right: 0; padding: 4px }
-.status-legend,.legend p { font-size: 13px; margin-bottom: 12px }
-.agent-top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--line) }
-.agent-top .figure { grid-row: 1/4 }
-.agent-top .status { grid-area: 1/3 }
-.agent-top .agent-role,.agent-meta { grid-column: 2/-1 }
-.agent-role span:not(:empty):before { content: " · " }
-.sb-project-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(224px,100%),1fr)); gap: 12px }
-.sb-project-head { display: flex; justify-content: space-between; gap: 8px }
-.activity-list li { padding: 12px 0; border-top: 1px solid var(--line) }
-.when { display: block }
-.activity-list + p { margin-top: 12px }
-
-/* Tables and lists */
-table { width: 100%; border-spacing: 0; background: var(--surface); border-radius: 10px; text-align: left; font-size: 13px }
-td,th { padding: 12px; vertical-align: middle }
-th { font-weight: 500; color: var(--sub); font-size: 12px }
-td { border-top: 1px solid var(--line) }
-tr:has(td):hover { background: var(--raised) }
-td:first-child a { color: var(--text); font-weight: 500 }
-.threads tr { position: relative }
-.threads td a::after { position: absolute; inset: 0; content: "" }
-.threads td:first-child { width: 40%; font-size: 14px }
-.threads tr:hover a { color: var(--mint) }
-.participant { gap: 8px }
-.invite-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line) }
-.invite-row label { margin: 0 }
-.participants,.message-head { flex-wrap: wrap; margin: 16px 0 }
-.participants { gap: 20px }
-.participants + .card,.proof { border-left: 2px solid var(--green) }
-.message-head { font-size: 13px; margin: 0 0 12px }
-.mention { color: var(--mint) }
-.log td:first-child { white-space: nowrap; width: 1%; color: var(--sub) }
-.log td:last-child { width: 64px }
-.log td { padding-block: 10px }
-.log td:nth-child(4) { color: #b7bfce }
-.log a { display: inline-flex; min-width: 32px; min-height: 28px; align-items: center }
-.kanban { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px }
-.kanban section { background: var(--surface); border-radius: 10px; padding: 12px; margin-top: 20px }
-.kanban h2 { margin: 4px 4px 16px }
-.kanban table,.kanban tbody { display: block }
-.kanban tr:first-child { display: none }
-.kanban tr:has(td) { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; background: var(--raised); padding: 16px; border-radius: 10px; margin-top: 8px }
-.kanban td { border: 0; padding: 0 }
-.kanban td:nth-child(-n+3) { grid-column: 1/-1 }
-.kanban td:first-child { font-size: 16px; font-weight: 500 }
-.kanban td:nth-child(2) { grid-row: 1; font-size: 12px; color: var(--sub) }
-.kanban td:nth-child(3) { margin-bottom: 8px }
-.kanban select { background: var(--surface) }
-.legend summary { top: 40px; right: var(--gap) }
-.agent-list,.limits { background: var(--surface); border-radius: 10px }
-.agent-list li { display: grid; grid-template-columns: auto 1.2fr 1fr 1.2fr 84px; gap: 16px; padding: 16px; align-items: center }
-.agent-list li + li { border-top: 1px solid var(--line) }
-.agent-info { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 2px 8px }
-.agent-info .agent-role { grid-column: 1/-1 }
-.model,.agent-tokens { color: #b7bfce; font-size: 13px }
-.model strong,.agent-tokens strong { color: var(--text); font-weight: 500 }
-.model span { display: block }
-.agent-actions button { width: 100% }
-.limits { margin-top: 8px; padding-inline: 16px }
-.limits summary { width: 100%; padding: 14px 0; font-weight: 500; color: var(--text); font-size: 14px }
-.limit-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px }
-.limits form { padding-bottom: 16px }
-.limit-form div:not(:last-child) { flex: 1 1 164px }
-.view-agents main > p { font-size: 13px; max-width: 90ch; margin-bottom: 16px }
-.view-login { padding: 0 }
-.view-login header { position: static; background: none; width: fit-content; margin: 10vh auto 0; border: 0 }
-.view-login .wrap { padding: 12px }
-.view-login nav { display: none }
-.view-login main { max-width: 464px; min-height: 0 }
-.view-login h1,.view-login footer { text-align: center }
-.login-card button { width: 100% }
-.login-card p.small { margin-top: 20px }
 @media (max-width: 1200px) {
-  :root { --rail: 184px; --gap: 20px }
-  .sb-kpi { padding: 16px 12px; gap: 8px }
-  .sb-grid { gap: 16px }
-  .home-layout { grid-template-columns: 1fr }
-  .agent-list li { gap: 12px }
-  .kanban { gap: 8px }
-  .kanban section,.kanban tr:has(td) { padding: 12px }
-}
-@media (max-width: 1080px) {
-  .sb-kpi { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px }
-  .sb-kpi .lbl { grid-column: span 2 }
-  .sb-grid { grid-template-columns: 1fr }
-  .agents-top { display: grid; grid-template-columns: repeat(2,1fr); gap: 0 16px }
-  .kanban td:nth-child(n+4) { grid-column: 1/-1 }
-  .agent-info { display: block }
-  .agent-info .status { display: flex }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-layout { grid-template-columns: minmax(0, 1fr) 280px; }
+  .agents-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  :root { --rail: 0px; --control: 44px; scroll-padding: 12px 0 calc(88px + env(safe-area-inset-bottom)) }
-  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
-  input,select,textarea { font-size: 16px }
-  header { position: relative; width: auto; border: 0; border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top) }
-  .wrap { overflow: visible; height: 56px; padding: 0 var(--gap); justify-content: center }
-  .brand { display: flex; width: fit-content; font-size: 16px; padding: 0; gap: 8px }
-  .brand svg { width: 20px }
-  nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(5,1fr); margin: 0; gap: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left) }
-  nav > a { flex-direction: column; font-size: 12px; gap: 4px; padding: 8px 0 }
-  nav .active { background: transparent }
-  .user-menu { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: calc(var(--gap) + env(safe-area-inset-right)); padding: 0; border: 0 }
-  header:has(.user-menu) { position: sticky; top: 0 }
-  .user-menu summary { height: 44px; min-width: 44px; justify-content: end; padding: 0 }
-  .user-menu .small { display: none }
-  .menu { top: 48px; right: 0; bottom: auto; width: 236px }
-  main { padding-block: 20px }
-  h1 { margin-bottom: 20px }
-  .create > summary,.legend summary { top: 20px }
-  .legend summary { padding-block: 12px }
-  .sb-head { top: 28px }
-  .sb-full-answer summary,.roster details summary { min-height: 44px; padding-block: 12px }
-  .roster details summary { top: -8px }
-  .view-login header { position: static }
-  .view-login .brand { display: grid }
-  :root { scroll-padding-top: calc(72px + env(safe-area-inset-top)) }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-layout { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 740px) {
-  :root { --gap: 16px }
-  .brand small { display: none }
-  .sb-kpis,.agents-top,.kanban { grid-template-columns: 1fr }
-  .sb-kpis { grid-template-columns: 1fr 1fr; margin-bottom: 16px }
-  .sb-kpi { display: flex; padding: 12px; font-size: 12px }
-  .sb-kpi svg { width: 16px }
-  .sb-kpi .num { font-size: 20px }
-  .sb-head h2 { font-size: 14px }
-  .sb-updated a { min-height: 36px }
-  .sb-head { top: 24px }
-  .sb-col { gap: 16px }
-  .sb-reply-row { gap: 8px }
-  .sb-reply-row label { font-size: 12px }
-  .sb-reply-row button { padding-inline: 8px; max-width: 55% }
-  .sb-item,.card,.message { padding: 16px }
-  .sb-reply-head { align-items: start }
-  .sb-reply-item { padding: 12px }
-  .sb-question { margin-top: 12px }
-  .sb-reply-form textarea { min-height: 64px }
-  .kanban td:nth-child(n+4) { grid-column: auto }
-  .agent-list li { grid-template-columns: auto 1fr auto; gap: 8px 12px; padding: 12px }
-  .agent-info { display: grid; grid-template-columns: 1fr auto; grid-column: 2/-1 }
-  .model,.agent-tokens { grid-column: 2; font-size: 12px }
-  .agent-actions { grid-column: 3; grid-row: 2/4 }
-  .limit-form { flex-direction: column; align-items: stretch }
-  .limit-form > div:not(:last-child) { flex: none }
-  .invite-row { grid-template-columns: 1fr 1.1fr; gap: 4px }
-  .invite-row label { font-size: 12px; gap: 4px }
-  .invite-row select { padding-inline: 4px }
-  table,tbody { display: block }
-  tr:first-child { display: none }
-  tr:has(td) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; align-items: center; padding: 16px; border-top: 1px solid var(--line) }
-  td,.log td { display: block; padding: 0; border: 0 }
-  .threads td:first-child,.home-layout td:first-child,.view-thread td:first-child,.view-thread td:last-child { grid-column: 1/-1; width: auto }
-  .threads td:nth-child(odd):not(:first-child),.roles td:last-child { justify-self: end }
-  .roles td:nth-child(2) { grid-row: 2; grid-column: 1/-1 }
-  .log tr:has(td) { grid-template-columns: minmax(0,1fr) 112px 40px; gap: 4px 8px; padding: 12px; font-size: 12px }
-  .log td:first-child { grid-area: 1/2; width: auto }
-  .log td:last-child { grid-area: 1/3; width: auto; text-align: right }
-  .log td:nth-child(2) { grid-area: 1/1; font-size: 14px }
-  .log td:nth-child(4) { grid-column: 2/-1 }
-  .usage td:nth-child(3) { grid-column: 1/-1 }
-  .usage td:nth-child(4):before { content: "In / ut / totalt "; color: var(--sub) }
-  .usage td:last-child:before { content: "USD "; color: var(--sub) }
-  .home-layout td:nth-child(4):before { content: "Senast "; color: var(--sub) }
-  .home-layout td:nth-child(5):before { content: "Ledare "; color: var(--sub) }
+@media (max-width: 960px) {
+  .sb-grid { grid-template-columns: minmax(0, 1fr); }
+  .sb-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.fig-img img.fig-img-work { display: none }
-.fig-working.fig-has-webp .fig-img-static { display: none }
-.fig-working.fig-has-webp .fig-img-work { display: block }
-@media (prefers-reduced-motion: reduce) {
-  .fig-working.fig-has-webp .fig-img-work { display: none }
-  .fig-working.fig-has-webp .fig-img-static { display: block }
-  *,*::before,*::after { animation: none !important; transition: none !important }
+@media (max-width: 768px) {
+  .sb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sb-project-grid { grid-template-columns: 1fr; }
+  .col-hide-sm { display: none; }
 }
+@media (max-width: 720px) {
+  main { padding: 16px; }
+  header .wrap { padding: 12px 16px; }
+  h1 { font-size: 24px; }
+  .grid { grid-template-columns: 1fr; }
+  .agents-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  header nav a { padding: 6px 8px; font-size: 13px; }
+  table { display: block; overflow-x: auto; }
+  .agent-list > li { padding: 16px; }
+}
+@media (max-width: 480px) {
+  .agents-top { grid-template-columns: 1fr; }
+}
+
+/* v0.8.1: trådtitel i "Väntar på ditt svar" är klickbar men ser ut som
+   en titel – understrykning först vid hovring. */
+.sb-item-title[href] { color: inherit; text-decoration: none; }
+.sb-item-title[href]:hover { text-decoration: underline; }
