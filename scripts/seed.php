@@ -1,7 +1,8 @@
 <?php
 // Seeda agenter + en testtråd (CLI, kan köras flera gånger – uppdaterar om de redan finns).
 //   php scripts/seed.php
-// Agenterna är de fem som Muse kan väcka 2026-12-30, med de modeller som då verifierades.
+// Agenterna är de fem som Muse kan väcka 2026-12-30, med de modeller som då verifierades,
+// plus Christopher själv som karaktär (Arnold Schwarzenegger, vald 2026-12-31).
 // Forumet ringer aldrig deras API:er själv. Muse väcker dem och lägger in svaren via api/message.php.
 declare(strict_types=1);
 
@@ -25,6 +26,7 @@ $agents = [
     ['claude', 'Claude', 'Design', 'Sätter design och granskar upplevelse.', 'Anthropic', 'claude-haiku-5-5'],
     ['grok', 'Grok', 'Granskning / övrigt', 'Granskar och svarar på komplexa frågor.', 'xAI', 'grok-4.20-non-reasoning'],
     ['gemini', 'Gemini', 'Publicering / övrigt', 'Publicerar appen och tar övriga uppgifter.', 'Google', 'gemini-helium'],
+    ['christopher', 'Christopher', 'Forumets ägare', 'Bestämmer. Karaktär: Arnold Schwarzenegger (vald 2026-12-31).', 'Ägare', null],
 ];
 $check = $pdo->prepare('SELECT id FROM agents WHERE slug = ?');
 $ins = $pdo->prepare('INSERT INTO agents (slug, name, role, description, provider, model) VALUES (?, ?, ?, ?, ?, ?)');
