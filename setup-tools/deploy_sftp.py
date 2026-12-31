@@ -16,6 +16,7 @@ import os
 import pathlib
 import posixpath
 import stat
+import re
 import sys
 import uuid
 
@@ -42,6 +43,19 @@ if not ROOT:
 for source in DEPLOY_DIRS:
     if not source.is_dir():
         sys.exit("Missing local directory: " + str(source))
+
+
+# A stale layout can pass php -l but crash every authenticated page.
+# Check the actual view dependencies before opening the SFTP connection.
+views = "\n".join(page.read_text(encoding="utf-8") for page in pathlib.Path("public").glob("*.php"))
+layout = pathlib.Path("src/layout.php").read_text(encoding="utf-8")
+styles = pathlib.Path("public/assets/style.css").read_text(encoding="utf-8")
+for helper in ("ui_icon", "ui_portrait"):
+    if re.search(rf"\b{helper}\s*\(", views) and not re.search(rf"\bfunction\s+{helper}\s*\(", layout):
+        sys.exit(f"Missing {helper} in src/layout.php. Merge the current dashboard layout before publishing.")
+for selector in ("kanban", "roster"):
+    if f'class="{selector}"' in views and f".{selector}" not in styles:
+        sys.exit(f"Missing .{selector} in style.css. Merge the current dashboard styles before publishing.")
 
 
 class PinnedHost(paramiko.MissingHostKeyPolicy):
