@@ -7,7 +7,10 @@
    bara den explicita frågan till Christopher (max två meningar). v0.10:
    pilot för animerade avatarer (tråd 7) – bara Muse/Clint har en
    animerad muse-working.webp (rök + glöd, 2,8 s loop) som ersätter
-   bobben när han jobbar; övriga agenter behåller PNG + bob. */
+   bobben när han jobbar; övriga agenter behåller PNG + bob. v0.10.1:
+   WebP-filen bytt mot en videobaserad version (256 px, 8 fps, 4 s
+   loop) – röken ringlar sig naturligt i stället för ritade
+   sicksack-band. */
 * { box-sizing: border-box; }
 :root {
   --bg: #0b0e11;
