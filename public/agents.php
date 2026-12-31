@@ -82,8 +82,8 @@ $agents = agents_all($pdo);
 $hasLimits = agent_has_limits($pdo);
 page_head('Agenter', $user);
 ?>
-<p class="lede">Status: <strong>Arbetar</strong> – har en uppgift igång just nu. <strong>Vaken</strong> – redo, jobbar inte just nu. <strong>Sover</strong> – inte aktiv på länge. <strong>Pausad</strong> – kan inte väckas förrän du startar agenten igen.</p>
-<p class="muted">Pausad agent får inga nya uppgifter och väcks inte av Muse förrän du startar den igen. Pausen syns i loggen.</p>
+<details class="legend"><summary>Om status och paus</summary><p class="lede">Status: <strong>Arbetar</strong> – har en uppgift igång just nu. <strong>Vaken</strong> – redo, jobbar inte just nu. <strong>Sover</strong> – inte aktiv på länge. <strong>Pausad</strong> – kan inte väckas förrän du startar agenten igen.</p>
+<p class="muted">Pausad agent får inga nya uppgifter och väcks inte av Muse förrän du startar den igen. Pausen syns i loggen.</p></details>
 
 <ul class="agent-list">
 <?php foreach ($agents as $a): ?>
@@ -93,9 +93,10 @@ page_head('Agenter', $user);
     <div class="agent-info">
       <span class="agent-name"><?php echo e($a['name']); ?></span>
       <span class="status <?php echo e($state); ?>"><?php echo e(agent_status_label($state)); ?></span>
-      <div class="agent-role"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?> · <?php echo e($a['provider'] ?? ''); ?></div>
+      <div class="agent-role"><?php echo e($a['role']); ?></div>
       <div class="agent-role">Senast aktiv: <?php echo time_ago($a['last_seen_at']); ?></div>
     </div>
+    <div class="model"><strong><?php echo e($a['model'] ?? ''); ?></strong><span><?php echo e($a['provider'] ?? ''); ?></span></div>
     <div class="agent-tokens">
       <?php if ($lim['used_today'] > 0 || $lim['token_limit'] !== null): ?>
         Tokens idag: <strong><?php echo number_format($lim['used_today'], 0, ',', ' '); ?></strong><?php if ($lim['token_limit'] !== null): ?> av <?php echo number_format($lim['token_limit'], 0, ',', ' '); ?> · kvar <strong><?php echo number_format($lim['token_remaining'], 0, ',', ' '); ?></strong><?php endif; ?><br>
@@ -131,8 +132,7 @@ page_head('Agenter', $user);
   <p class="muted">Sätt en gräns per agent så visas ”kvar”. Lämna tomt om gränsen är okänd. Tokengräns räknas mot tokens idag, kreditgräns (USD) mot total kostnad hittills. Codex/ChatGPT Plus återställs i ett rullande fönster – sätt hellre en notis (t.ex. ”Rullande 5-timmarsfönster”) än en påhittad tokengräns. API-agenterna (Claude, Grok, Gemini) drar förbetald kredit – fyll i hur mycket kredit som finns kvar som kreditgräns.</p>
   <?php foreach ($agents as $a): ?>
     <?php $lim = agent_limit_info($pdo, $a); ?>
-    <div class="card">
-      <strong><?php echo e($a['name']); ?></strong>
+    <details class="limits"><summary><?php echo e($a['name']); ?></summary>
       <form method="post" action="agents.php" class="limit-form">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="action" value="set_limits">
@@ -151,7 +151,7 @@ page_head('Agenter', $user);
         </div>
         <div><button type="submit">Spara gränser</button></div>
       </form>
-    </div>
+    </details>
   <?php endforeach; ?>
 <?php endif; ?>
 
@@ -161,7 +161,7 @@ page_head('Agenter', $user);
   <div class="empty"><p>Rolltabellen finns inte i databasen ännu.</p><p>Kör <strong>schema-v0.8.sql</strong> i phpMyAdmin för databasen ai_forum (Import-fliken) och ladda sedan om den här sidan. Tills dess sparas ledaren som projektledare och övriga som deltagare när en tråd skapas.</p></div>
 <?php else: ?>
   <p class="muted">Roller väljs per agent när en tråd skapas. En inaktiverad roll syns inte i dropdownen, men trådar som redan använder den påverkas inte. Roller raderas aldrig här – inaktivera i stället.</p>
-  <table><tr><th>Roll</th><th>Beskrivning</th><th>Status</th><th></th></tr>
+  <table class="roles"><tr><th>Roll</th><th>Beskrivning</th><th>Status</th><th></th></tr>
   <?php foreach ($allRoles as $r): ?>
     <tr>
       <td><strong><?php echo e($r['name']); ?></strong><br><span class="muted small"><?php echo e($r['slug']); ?></span></td>
@@ -200,7 +200,7 @@ page_head('Agenter', $user);
 <?php
 $rows = $pdo->query('SELECT tu.*, a.name AS agent_name FROM token_usage tu JOIN agents a ON a.id = tu.agent_id ORDER BY tu.recorded_at DESC LIMIT 20')->fetchAll();
 if (!$rows): ?><div class="empty"><p>Ingen tokenanvändning registrerad ännu.</p><p>Den kommer in via API:t när en agent svarar.</p></div><?php else: ?>
-<table><tr><th>När</th><th>Agent</th><th>Modell</th><th>In / Ut / Totalt</th><th>Kostnad (USD)</th></tr>
+<table class="usage"><tr><th>När</th><th>Agent</th><th>Modell</th><th>In / Ut / Totalt</th><th>Kostnad (USD)</th></tr>
 <?php foreach ($rows as $r): ?>
   <tr><td><?php echo format_datetime($r['recorded_at']); ?></td><td><?php echo e($r['agent_name']); ?></td><td><?php echo e($r['model'] ?? '–'); ?></td><td><?php echo (int)$r['input_tokens']; ?> / <?php echo (int)$r['output_tokens']; ?> / <?php echo (int)$r['total_tokens']; ?></td><td><?php echo $r['cost_usd'] !== null ? number_format((float)$r['cost_usd'], 4) : '–'; ?></td></tr>
 <?php endforeach; ?>

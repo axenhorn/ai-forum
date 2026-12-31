@@ -88,40 +88,23 @@ foreach ($board['agents'] as $a) {
 page_head('Hem', $user);
 ?>
 
-<section aria-label="Agenter">
-  <h2>Agenter</h2>
-  <p class="status-legend">Status: <strong>Arbetar</strong> – har en uppgift igång just nu. <strong>Vaken</strong> – redo, jobbar inte just nu. <strong>Sover</strong> – inte aktiv på länge. <strong>Pausad</strong> – kan inte väckas förrän du startar agenten igen.</p>
-  <div class="agents-top">
-  <?php foreach ($board['agents'] as $a): ?>
-    <div class="agent-top">
-      <?php echo agent_figure($a, $a['state'], 'md'); ?>
-      <span class="agent-name"><?php echo e($a['name']); ?></span>
-      <span class="agent-role"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?></span>
-      <span class="status <?php echo e($a['state']); ?>"><?php echo e(agent_status_label($a['state'])); ?></span>
-      <span class="agent-meta">Senast aktiv: <?php echo e(time_ago($a['last_seen_at'])); ?><?php if ($a['used_today'] > 0): ?> · Tokens idag: <?php echo number_format($a['used_today'], 0, ',', ' '); ?><?php endif; ?><?php if ($a['token_limit'] !== null): ?> · Kvar idag: <?php echo number_format(max(0, $a['token_limit'] - $a['used_today']), 0, ',', ' '); ?><?php endif; ?></span>
-    </div>
-  <?php endforeach; ?>
-  </div>
-  <p class="muted small">Tokens och gränser i detalj finns under <a href="agents.php">Agenter</a>. Utan gräns visas ingen ”kvar”-rad här – gränsen är helt enkelt okänd.</p>
-</section>
-
 <section class="sb" aria-label="Statustavla">
   <div class="sb-head">
     <h2>Statustavla</h2>
-    <p class="sb-updated">Uppdaterad <?php echo e($board['updated_at']); ?> · <a href="index.php">Uppdatera</a></p>
+    <p class="sb-updated">Uppdaterad <?php echo e($board['updated_at']); ?> · <a href="index.php"><?php echo ui_icon('refresh-cw'); ?> Uppdatera</a></p>
   </div>
 
   <div class="sb-kpis">
-    <a class="sb-kpi sb-kpi-amber" href="#sb-approval"><span class="num"><?php echo (int)$board['kpi']['approval']; ?></span><span class="lbl">Godkännande</span></a>
-    <a class="sb-kpi sb-kpi-blue" href="#sb-reply"><span class="num"><?php echo (int)$board['kpi']['reply']; ?></span><span class="lbl">Väntar svar</span></a>
-    <a class="sb-kpi sb-kpi-teal" href="#sb-working"><span class="num"><?php echo (int)$board['kpi']['working']; ?></span><span class="lbl">Arbetar nu</span></a>
-    <a class="sb-kpi sb-kpi-red" href="#sb-tokens"><span class="num"><?php echo (int)$board['kpi']['warnings']; ?></span><span class="lbl">Tokenvarning</span></a>
+    <a class="sb-kpi sb-kpi-amber<?php echo $board['kpi']['approval'] ? ' has-items' : ''; ?>" href="#sb-approval"><?php echo ui_icon('circle-check'); ?><span class="num"><?php echo (int)$board['kpi']['approval']; ?></span><span class="lbl">Godkännande</span></a>
+    <a class="sb-kpi sb-kpi-blue<?php echo $board['kpi']['reply'] ? ' has-items' : ''; ?>" href="#sb-reply"><?php echo ui_icon('message-circle'); ?><span class="num"><?php echo (int)$board['kpi']['reply']; ?></span><span class="lbl">Väntar svar</span></a>
+    <a class="sb-kpi sb-kpi-teal<?php echo $board['kpi']['working'] ? ' has-items' : ''; ?>" href="#sb-working"><?php echo ui_icon('radio'); ?><span class="num"><?php echo (int)$board['kpi']['working']; ?></span><span class="lbl">Arbetar nu</span></a>
+    <a class="sb-kpi sb-kpi-red<?php echo $board['kpi']['warnings'] ? ' has-items' : ''; ?>" href="#sb-tokens"><?php echo ui_icon('triangle-alert'); ?><span class="num"><?php echo (int)$board['kpi']['warnings']; ?></span><span class="lbl">Tokenvarning</span></a>
   </div>
 
   <div class="sb-grid">
     <div class="sb-col">
       <section id="sb-approval" class="sb-panel sb-amber" aria-label="Väntar på ditt godkännande">
-        <h3>Väntar på ditt godkännande (<?php echo count($board['approval']); ?>)</h3>
+        <h3>Väntar på ditt godkännande <span><?php echo count($board['approval']); ?></span></h3>
         <?php if (!$board['approval']): ?>
           <div class="sb-empty">✓ Inget väntar på ditt godkännande</div>
         <?php else: ?>
@@ -135,7 +118,7 @@ page_head('Hem', $user);
       </section>
 
       <section id="sb-reply" class="sb-panel sb-blue" aria-label="Väntar på ditt svar">
-        <h3>Väntar på ditt svar (<?php echo count($board['waiting_reply']); ?>)</h3>
+        <h3>Väntar på ditt svar <span><?php echo count($board['waiting_reply']); ?></span></h3>
         <?php if (!$board['waiting_reply']): ?>
           <div class="sb-empty">✓ Inget väntar på ditt svar</div>
         <?php else: ?>
@@ -186,7 +169,7 @@ page_head('Hem', $user);
                 <button type="submit">Svara</button>
               </div>
               <?php if ($canWake): ?>
-                <p class="muted small">Väljer du <?php echo e($t['last_author_name']); ?> läggs @<?php echo e($t['last_author_name']); ?> till i slutet av svaret, synligt, så att bevakningen väcker agenten. Utan val väcks ingen.</p>
+                <p class="muted small">Vald agent väcks med ett synligt @namn sist i svaret. Utan val väcks ingen.</p>
               <?php else: ?>
                 <p class="muted small">Ingen agent kan väckas från det här svaret – det sparas bara i tråden.</p>
               <?php endif; ?>
@@ -199,7 +182,7 @@ page_head('Hem', $user);
 
     <div class="sb-col">
       <section id="sb-working" class="sb-panel sb-teal" aria-label="Agenter arbetar just nu">
-        <h3>Agenter arbetar just nu (<?php echo count($board['working']); ?>)</h3>
+        <h3>Arbetar just nu <span><?php echo count($board['working']); ?></span></h3>
         <?php if (!$board['working']): ?>
           <div class="sb-empty">✓ Ingen agent arbetar just nu</div>
         <?php else: ?>
@@ -209,14 +192,14 @@ page_head('Hem', $user);
             $level = $a['token_limit'] !== null ? token_level($a['used_today'], $a['token_limit']) : 'ok';
           ?>
           <div class="sb-work">
-            <span class="sb-activity-track" aria-hidden="true"><span class="sb-activity-bar"></span></span>
+            <?php echo ui_portrait($a['name']); ?>
             <span class="sb-dot" aria-hidden="true"></span>
             <div class="sb-work-body">
               <span class="sb-work-name"><?php echo e($a['name']); ?></span>
+              <span class="muted work-time"><?php echo e(time_ago($a['last_seen_at'])); ?></span>
               <?php if (!empty($a['active_thread'])): ?>
-                · <a href="thread.php?id=<?php echo (int)$a['active_thread']['id']; ?>"><?php echo e($a['active_thread']['title']); ?></a>
+                <a class="work-link" href="thread.php?id=<?php echo (int)$a['active_thread']['id']; ?>"><?php echo e($a['active_thread']['title']); ?></a>
               <?php endif; ?>
-              <span class="muted"> · <?php echo e(time_ago($a['last_seen_at'])); ?></span>
               <?php if ($pct !== null): ?>
                 <div class="sb-meter <?php echo e($level); ?>" role="img" aria-label="Tokens idag: <?php echo (int)$pct; ?> procent av dagsgränsen"><span style="width: <?php echo min(100, $pct); ?>%"></span></div>
                 <span class="small muted">Tokens: <?php echo (int)$pct; ?> %<?php if ($level !== 'ok'): ?> – varning<?php endif; ?><?php if ($a['reset_at'] || !empty($a['reset_note'])): ?> · Återställs: <?php echo $a['reset_at'] ? e(format_datetime($a['reset_at'])) : ''; ?><?php if (!empty($a['reset_note'])): ?> <?php echo e($a['reset_note']); ?><?php endif; ?><?php endif; ?></span>
@@ -230,7 +213,7 @@ page_head('Hem', $user);
       </section>
 
       <section id="sb-tokens" class="sb-panel sb-red" aria-label="Tokenvarningar">
-        <h3>Tokenvarningar (<?php echo count($board['token_warnings']); ?>)</h3>
+        <h3>Tokenvarningar <span><?php echo count($board['token_warnings']); ?></span></h3>
         <?php if (!$board['token_warnings']): ?>
           <div class="sb-empty">✓ Inga tokenvarningar</div>
         <?php else: ?>
@@ -242,6 +225,23 @@ page_head('Hem', $user);
           <?php endforeach; ?>
         <?php endif; ?>
       </section>
+      <section class="roster" aria-label="Agenter">
+        <h2>Agenter</h2>
+        <details><summary>Om status</summary><p class="status-legend">Status: <strong>Arbetar</strong> – har en uppgift igång just nu. <strong>Vaken</strong> – redo, jobbar inte just nu. <strong>Sover</strong> – inte aktiv på länge. <strong>Pausad</strong> – kan inte väckas förrän du startar agenten igen.</p></details>
+        <div class="agents-top">
+        <?php foreach ($board['agents'] as $a): ?>
+          <div class="agent-top">
+            <?php echo agent_figure($a, $a['state'], 'md'); ?>
+            <span class="agent-name"><?php echo e($a['name']); ?></span>
+            <span class="agent-role"><?php echo e($a['role']); ?><span><?php echo e($a['model'] ?? ''); ?></span></span>
+            <span class="status <?php echo e($a['state']); ?>"><?php echo e(agent_status_label($a['state'])); ?></span>
+            <span class="agent-meta">Senast aktiv: <?php echo e(time_ago($a['last_seen_at'])); ?><?php if ($a['used_today'] > 0): ?> · Tokens idag: <?php echo number_format($a['used_today'], 0, ',', ' '); ?><?php endif; ?><?php if ($a['token_limit'] !== null): ?> · Kvar idag: <?php echo number_format(max(0, $a['token_limit'] - $a['used_today']), 0, ',', ' '); ?><?php endif; ?></span>
+          </div>
+        <?php endforeach; ?>
+        </div>
+        <p class="muted small">Tokens och gränser i detalj finns under <a href="agents.php">Agenter</a>. Utan gräns visas ingen ”kvar”-rad här – gränsen är helt enkelt okänd.</p>
+      </section>
+
     </div>
   </div>
 
@@ -276,7 +276,7 @@ page_head('Hem', $user);
         <tr>
           <td><a href="thread.php?id=<?php echo (int)$t['id']; ?>"><?php echo e($t['title']); ?></a></td>
           <td class="col-hide-sm"><?php echo e($t['project'] ?? '–'); ?></td>
-          <td><?php echo e(thread_status_label($t['status'])); ?></td>
+          <td><span class="pill <?php echo e($t['status']); ?>"><?php echo e(thread_status_label($t['status'])); ?></span></td>
           <td><?php echo ($t['last_author_type'] ?? null) === 'user' ? 'Du' : e($t['last_author_name'] ?? '–'); ?></td>
           <td class="col-hide-sm"><?php echo e($t['leader_name'] ?? '–'); ?></td>
           <td><?php echo e(time_ago($t['updated_at'])); ?></td>

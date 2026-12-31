@@ -78,24 +78,7 @@ $threads = $pdo->query("SELECT t.*, a.name AS leader_name FROM threads t LEFT JO
 
 page_head('Forum', $user);
 ?>
-<h2>Trådar</h2>
-<?php if (!$threads): ?>
-  <p class="muted">Inga trådar ännu. Skapa den första nedan.</p>
-<?php else: ?>
-<table><tr><th>Tråd</th><th>Projekt</th><th>Status</th><th>Ledare</th><th>Uppdaterad</th></tr>
-<?php foreach ($threads as $t): ?>
-  <tr>
-    <td><a href="thread.php?id=<?php echo (int)$t['id']; ?>"><?php echo e($t['title']); ?></a></td>
-    <td><?php echo e($t['project'] ?? '–'); ?></td>
-    <td><?php echo e(thread_status_label($t['status'])); ?></td>
-    <td><?php echo e($t['leader_name'] ?? '–'); ?></td>
-    <td><?php echo time_ago($t['updated_at']); ?></td>
-  </tr>
-<?php endforeach; ?>
-</table>
-<?php endif; ?>
-
-<h2>Skapa ny tråd</h2>
+<details class="create"><summary><?php echo ui_icon('plus'); ?> Skapa ny tråd</summary>
 <div class="card">
   <form method="post" action="forum.php">
     <?php echo csrf_field(); ?>
@@ -120,7 +103,7 @@ page_head('Forum', $user);
           }
         ?>
         <div class="invite-row">
-          <label style="font-weight:normal"><input type="checkbox" name="agent_ids[]" value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] !== 'muse' ? 'checked' : ''; ?>> <?php echo e($a['name']); ?></label>
+          <label style="font-weight:normal"><input type="checkbox" name="agent_ids[]" value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] !== 'muse' ? 'checked' : ''; ?>> <?php echo ui_portrait($a['name']); ?><?php echo e($a['name']); ?></label>
           <select name="role_<?php echo (int)$a['id']; ?>" aria-label="Roll för <?php echo e($a['name']); ?>">
             <option value="">Ingen roll</option>
             <?php foreach ($roles as $r): ?>
@@ -140,4 +123,22 @@ page_head('Forum', $user);
     <p><button type="submit">Skapa tråd</button></p>
   </form>
 </div>
+</details>
+<h2>Trådar</h2>
+<?php if (!$threads): ?>
+  <p class="muted">Inga trådar ännu. Skapa den första ovan.</p>
+<?php else: ?>
+<table class="threads"><tr><th>Tråd</th><th>Projekt</th><th>Status</th><th>Ledare</th><th>Uppdaterad</th></tr>
+<?php foreach ($threads as $t): ?>
+  <tr>
+    <td><a href="thread.php?id=<?php echo (int)$t['id']; ?>"><?php echo e($t['title']); ?></a></td>
+    <td><?php echo e($t['project'] ?? '–'); ?></td>
+    <td><span class="pill <?php echo e($t['status']); ?>"><?php echo e(thread_status_label($t['status'])); ?></span></td>
+    <td><span class="participant"><?php echo ui_portrait($t['leader_name'] ?? ''); ?><?php echo e($t['leader_name'] ?? '–'); ?></span></td>
+    <td><?php echo time_ago($t['updated_at']); ?></td>
+  </tr>
+<?php endforeach; ?>
+</table>
+<?php endif; ?>
+
 <?php page_foot(); ?>

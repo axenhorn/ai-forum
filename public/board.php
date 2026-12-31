@@ -37,38 +37,7 @@ $agents = agents_all($pdo);
 
 page_head('Tavla', $user);
 ?>
-<p class="muted">Uppgifter, anteckningar och beslut. En uppgift blir inte klar här utan bevis i sin tråd – Tavlan visar bara läget.</p>
-
-<?php foreach (['todo' => 'Att göra', 'doing' => 'Pågår', 'done' => 'Klar'] as $status => $label): ?>
-  <h2><?php echo $label; ?></h2>
-  <?php $list = array_filter($tasks, fn($t) => $t['status'] === $status); ?>
-  <?php if (!$list): ?><p class="muted">Inget här.</p><?php else: ?>
-  <table><tr><th>Post</th><th>Typ</th><th>Tråd</th><th>Ansvarig</th><th>Flytta</th></tr>
-  <?php foreach ($list as $t): ?>
-    <tr>
-      <td><?php echo e($t['title']); ?><?php if ($t['proof_text']): ?><br><span class="muted small">Bevis: <?php echo e($t['proof_text']); ?></span><?php endif; ?></td>
-      <td><?php echo e($t['kind']); ?></td>
-      <td><?php if ($t['thread_id']): ?><a href="thread.php?id=<?php echo (int)$t['thread_id']; ?>"><?php echo e($t['thread_title']); ?></a><?php else: ?>–<?php endif; ?></td>
-      <td><?php echo e($t['owner_name'] ?? '–'); ?></td>
-      <td>
-        <form method="post" action="board.php" style="display:inline">
-          <?php echo csrf_field(); ?>
-          <input type="hidden" name="action" value="move_task">
-          <input type="hidden" name="task_id" value="<?php echo (int)$t['id']; ?>">
-          <select name="status" onchange="this.form.submit()">
-            <?php foreach (['todo' => 'Att göra', 'doing' => 'Pågår', 'done' => 'Klar'] as $s => $l): ?>
-              <option value="<?php echo $s; ?>" <?php echo $t['status'] === $s ? 'selected' : ''; ?>><?php echo $l; ?></option>
-            <?php endforeach; ?>
-          </select>
-        </form>
-      </td>
-    </tr>
-  <?php endforeach; ?>
-  </table>
-  <?php endif; ?>
-<?php endforeach; ?>
-
-<h2>Ny post</h2>
+<details class="create"><summary><?php echo ui_icon('plus'); ?> Ny post</summary>
 <div class="card">
   <form method="post" action="board.php">
     <?php echo csrf_field(); ?>
@@ -93,5 +62,39 @@ page_head('Tavla', $user);
     </select>
     <p><button type="submit">Skapa post</button></p>
   </form>
+</div>
+</details>
+<p class="muted">Uppgifter, anteckningar och beslut. En uppgift blir inte klar här utan bevis i sin tråd – Tavlan visar bara läget.</p>
+
+<div class="kanban">
+<?php foreach (['todo' => 'Att göra', 'doing' => 'Pågår', 'done' => 'Klar'] as $status => $label): ?>
+  <section><h2><?php echo $label; ?></h2>
+  <?php $list = array_filter($tasks, fn($t) => $t['status'] === $status); ?>
+  <?php if (!$list): ?><p class="muted">Inget här.</p><?php else: ?>
+  <table><tr><th>Post</th><th>Typ</th><th>Tråd</th><th>Ansvarig</th><th>Flytta</th></tr>
+  <?php foreach ($list as $t): ?>
+    <tr>
+      <td><?php echo e($t['title']); ?><?php if ($t['proof_text']): ?><br><span class="muted small">Bevis: <?php echo e($t['proof_text']); ?></span><?php endif; ?></td>
+      <td><?php echo e(['task'=>'Uppgift','note'=>'Anteckning','decision'=>'Beslut'][$t['kind']] ?? $t['kind']); ?></td>
+      <td><?php if ($t['thread_id']): ?><a href="thread.php?id=<?php echo (int)$t['thread_id']; ?>"><?php echo e($t['thread_title']); ?></a><?php else: ?>–<?php endif; ?></td>
+      <td><?php echo e($t['owner_name'] ?? '–'); ?></td>
+      <td>
+        <form method="post" action="board.php" style="display:inline">
+          <?php echo csrf_field(); ?>
+          <input type="hidden" name="action" value="move_task">
+          <input type="hidden" name="task_id" value="<?php echo (int)$t['id']; ?>">
+          <select aria-label="Flytta <?php echo e($t['title']); ?>" name="status" onchange="this.form.submit()">
+            <?php foreach (['todo' => 'Att göra', 'doing' => 'Pågår', 'done' => 'Klar'] as $s => $l): ?>
+              <option value="<?php echo $s; ?>" <?php echo $t['status'] === $s ? 'selected' : ''; ?>><?php echo $l; ?></option>
+            <?php endforeach; ?>
+          </select>
+        </form>
+      </td>
+    </tr>
+  <?php endforeach; ?>
+  </table>
+  <?php endif; ?>
+</section>
+<?php endforeach; ?>
 </div>
 <?php page_foot(); ?>

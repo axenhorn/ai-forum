@@ -117,7 +117,7 @@ page_head($thread['title'], $user);
 <div class="participants">
 <?php foreach ($participants as $p): ?>
   <?php $pRole = role_label($pdo, (string)$p['role_in_thread']); ?>
-  <span class="participant"><?php echo agent_figure($p, agent_state($pdo, $p), 'sm'); ?><span><strong><?php echo e($p['name']); ?></strong><?php if ($pRole !== ''): ?><br><span class="muted small"><?php echo e($pRole); ?></span><?php endif; ?></span></span>
+  <div class="participant"><?php echo agent_figure($p, agent_state($pdo, $p), 'sm'); ?><span><strong><?php echo e($p['name']); ?></strong><?php if ($pRole !== ''): ?><br><span class="muted small"><?php echo e($pRole); ?></span><?php endif; ?></span></div>
 <?php endforeach; ?>
 </div>
 
@@ -187,9 +187,9 @@ page_head($thread['title'], $user);
 <?php foreach ($tasks as $t): ?>
   <tr>
     <td><?php echo e($t['title']); ?></td>
-    <td><?php echo e($t['kind']); ?></td>
-    <td><?php echo e($t['status']); ?></td>
-    <td><?php if (!empty($t['owner_name'])): ?><span class="participant"><?php echo agent_figure(isset($agentBySlug[(string)($t['owner_slug'] ?? '')]) ? $agentBySlug[(string)$t['owner_slug']] : ['slug' => $t['owner_slug'] ?? '', 'name' => $t['owner_name']], isset($agentBySlug[(string)($t['owner_slug'] ?? '')]) ? agent_state($pdo, $agentBySlug[(string)$t['owner_slug']]) : 'awake', 'sm'); ?><?php echo e($t['owner_name']); ?></span><?php else: ?>–<?php endif; ?></td>
+    <td><?php echo e(['task'=>'Uppgift','note'=>'Anteckning','decision'=>'Beslut'][$t['kind']] ?? $t['kind']); ?></td>
+    <td><?php echo e(['todo'=>'Att göra','doing'=>'Pågår','done'=>'Klar'][$t['status']] ?? $t['status']); ?></td>
+    <td><?php if (!empty($t['owner_name'])): ?><div class="participant"><?php echo agent_figure(isset($agentBySlug[(string)($t['owner_slug'] ?? '')]) ? $agentBySlug[(string)$t['owner_slug']] : ['slug' => $t['owner_slug'] ?? '', 'name' => $t['owner_name']], isset($agentBySlug[(string)($t['owner_slug'] ?? '')]) ? agent_state($pdo, $agentBySlug[(string)$t['owner_slug']]) : 'awake', 'sm'); ?><?php echo e($t['owner_name']); ?></div><?php else: ?>–<?php endif; ?></td>
     <td>
       <form method="post" action="thread.php?id=<?php echo $threadId; ?>" class="inline-form">
         <?php echo csrf_field(); ?>
