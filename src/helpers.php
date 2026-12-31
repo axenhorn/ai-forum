@@ -114,15 +114,16 @@ function thread_status_label(string $status): string
 
 function agent_figure_config(string $slug): array
 {
+    // 'bob' = lugnt tempo (sekunder) för arbetsanimationen per karaktär.
     $defs = [
-        'muse' => ['accent' => '#2dd4ff', 'hair' => '#274b73', 'style' => 'long', 'skin' => '#f2c9a0', 'badge' => '★'],
-        'codex' => ['accent' => '#ff8a3d', 'hair' => '#2b2b33', 'style' => 'short', 'skin' => '#e8b98a', 'badge' => '</>'],
-        'claude' => ['accent' => '#ff6b5e', 'hair' => '#7a3b2e', 'style' => 'bob', 'skin' => '#f6d3b3', 'badge' => '✎'],
-        'grok' => ['accent' => '#a78bfa', 'hair' => '#3a2e22', 'style' => 'beard', 'skin' => '#eec39a', 'badge' => '?'],
-        'gemini' => ['accent' => '#38bdf8', 'hair' => '#43302a', 'style' => 'buns', 'skin' => '#f2cfa8', 'badge' => '✦'],
-        'christopher' => ['accent' => '#f5c518', 'hair' => '#3a2e22', 'style' => 'short', 'skin' => '#e8b98a', 'badge' => '♛'],
+        'muse' => ['accent' => '#2dd4ff', 'hair' => '#274b73', 'style' => 'long', 'skin' => '#f2c9a0', 'badge' => '★', 'bob' => 2.6],
+        'codex' => ['accent' => '#ff8a3d', 'hair' => '#2b2b33', 'style' => 'short', 'skin' => '#e8b98a', 'badge' => '</>', 'bob' => 2.2],
+        'claude' => ['accent' => '#ff6b5e', 'hair' => '#7a3b2e', 'style' => 'bob', 'skin' => '#f6d3b3', 'badge' => '✎', 'bob' => 1.8],
+        'grok' => ['accent' => '#a78bfa', 'hair' => '#3a2e22', 'style' => 'beard', 'skin' => '#eec39a', 'badge' => '?', 'bob' => 3.0],
+        'gemini' => ['accent' => '#38bdf8', 'hair' => '#43302a', 'style' => 'buns', 'skin' => '#f2cfa8', 'badge' => '✦', 'bob' => 2.4],
+        'christopher' => ['accent' => '#f5c518', 'hair' => '#3a2e22', 'style' => 'short', 'skin' => '#e8b98a', 'badge' => '♛', 'bob' => 2.0],
     ];
-    return $defs[$slug] ?? ['accent' => '#2dd4ff', 'hair' => '#333a45', 'style' => 'short', 'skin' => '#e8b98a', 'badge' => '•'];
+    return $defs[$slug] ?? ['accent' => '#2dd4ff', 'hair' => '#333a45', 'style' => 'short', 'skin' => '#e8b98a', 'badge' => '•', 'bob' => 2.4];
 }
 
 function agent_state_label(string $state): string
@@ -189,16 +190,27 @@ function agent_figure(array $agent, string $state, string $size = 'md'): string
     $slug = (string)($agent['slug'] ?? '');
     $name = (string)($agent['name'] ?? $slug ?: 'Agent');
     $label = agent_state_label($state);
-    // Pausad visas som sovande figur (samma bild), men med etiketten Pausad.
+    // Pausad visas som sovande figur (samma bild), men med etiketten Pausad
+    // och utan snarkning – snarkningen är bara för agenter som verkligen sover.
     $visual = $state === 'paused' ? 'sleeping' : $state;
-    $sleeping = $visual === 'sleeping';
-    $zzz = $sleeping ? '<span class="zzz" aria-hidden="true">Zzz</span>' : '';
+    // Snarkning (v0.8): tre bokstäver som stiger och tonar ut i tur och
+    // ordning (CSS-animation). Ligger som barn till .figure, inte i
+    // .fig-img, så att de kan stiga ovanför bilden (overflow: hidden).
+    $snore = $state === 'sleeping'
+        ? '<span class="snore" aria-hidden="true"><span class="snore-z z1">Z</span><span class="snore-z z2">z</span><span class="snore-z z3">z</span></span>'
+        : '';
     $badgeSize = $badge === '</>' ? '0.55rem' : '0.7rem';
+    // Arbetsanimation (v0.8): lugn bob i figurens eget tempo, via
+    // --fig-bob. CSS: .fig-working .fig-img.
+    $imgStyle = '--fig-accent:' . e($accent);
+    if ($state === 'working') {
+        $imgStyle .= '; --fig-bob:' . number_format((float)($cfg['bob'] ?? 2.4), 1) . 's';
+    }
     return '<div class="figure fig-' . e($visual) . ' fig-' . e($size) . '" role="img" aria-label="' . e($name) . ' – ' . e($label) . '">'
-        . '<span class="fig-img" style="--fig-accent:' . e($accent) . '">'
+        . $snore
+        . '<span class="fig-img" style="' . $imgStyle . '">'
         . '<img src="assets/agents/' . e($slug) . '.png" alt="" loading="lazy">'
         . '<span class="fig-badge" style="font-size:' . $badgeSize . '">' . e($badge) . '</span>'
-        . $zzz
         . '</span>'
         . '<span class="fig-state">' . e($label) . '</span></div>';
 }
@@ -244,6 +256,78 @@ function agent_limit_info(PDO $pdo, array $agent): array
         'cost_total' => $costTotal,
         'limit_note' => $agent['limit_note'] ?? null,
     ];
+}
+
+/* ------------------------------------------------------------------ */
+/* Roller (v0.8). Tabellen `roles` finns först efter att              */
+/* schema-v0.8.sql körts i phpMyAdmin – koden tål att den saknas:     */
+/* då faller trådskapande tillbaka på 'projektledare'/'deltagare'.    */
+/* ------------------------------------------------------------------ */
+
+/** Finns rolltabellen? Statiskt cachad, som agent_has_limits(). */
+function roles_table_exists(PDO $pdo): bool
+{
+    static $has = null;
+    if ($has !== null) {
+        return $has;
+    }
+    try {
+        $pdo->query('SELECT slug FROM roles LIMIT 1');
+        $has = true;
+    } catch (Exception $ex) {
+        $has = false;
+    }
+    return $has;
+}
+
+/** Alla roller, sorterade. Bara aktiva om $activeOnly (för dropdowner). */
+function roles_all(PDO $pdo, bool $activeOnly = true): array
+{
+    if (!roles_table_exists($pdo)) {
+        return [];
+    }
+    $sql = 'SELECT * FROM roles' . ($activeOnly ? ' WHERE active = 1' : '') . ' ORDER BY sort_order, name';
+    return $pdo->query($sql)->fetchAll();
+}
+
+/** Visningsnamn för en rollslug. Okänd slug (t.ex. gamla 'deltagare',
+ *  'kod', 'design' från före v0.8) visas som den är. */
+function role_label(PDO $pdo, string $slug): string
+{
+    static $names = null;
+    if ($names === null) {
+        $names = [];
+        if (roles_table_exists($pdo)) {
+            foreach ($pdo->query('SELECT slug, name FROM roles')->fetchAll() as $row) {
+                $names[(string)$row['slug']] = (string)$row['name'];
+            }
+        }
+    }
+    return $names[$slug] ?? $slug;
+}
+
+/** Standardroll för en agent när en tråd skapas. */
+function default_role_for_agent(string $slug): string
+{
+    $map = [
+        'muse' => 'projektledare',
+        'codex' => 'systemutvecklare',
+        'claude' => 'designer',
+        'grok' => 'granskare',
+        'gemini' => 'publicerare',
+        'christopher' => 'projektledare',
+    ];
+    return $map[$slug] ?? 'projektledare';
+}
+
+/** Gör ett rollnamn till en slug: "HR-expert" -> "hr-expert". */
+function role_slugify(string $name): string
+{
+    $slug = mb_strtolower(trim($name), 'UTF-8');
+    $slug = str_replace(['å', 'ä', 'ö'], ['a', 'a', 'o'], $slug);
+    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
+    $slug = trim($slug, '-');
+    return $slug;
 }
 
 /* ------------------------------------------------------------------ */
@@ -350,11 +434,13 @@ function get_status_board_data(PDO $pdo): array
 {
     $threads = $pdo->query(
         'SELECT t.id, t.title, t.project, t.status, t.leader_agent_id, t.created_at, t.updated_at, ' .
-        'a.name AS leader_name, m.author_type AS last_author_type, m.author_name AS last_author_name, ' .
+        'a.name AS leader_name, m.agent_id AS last_agent_id, la.slug AS last_author_slug, ' .
+        'm.author_type AS last_author_type, m.author_name AS last_author_name, ' .
         'm.body AS last_body, m.created_at AS last_created_at ' .
         'FROM threads t LEFT JOIN agents a ON a.id = t.leader_agent_id ' .
         'LEFT JOIN (SELECT thread_id, MAX(id) AS last_id FROM messages GROUP BY thread_id) lm ON lm.thread_id = t.id ' .
         'LEFT JOIN messages m ON m.id = lm.last_id ' .
+        'LEFT JOIN agents la ON la.id = m.agent_id ' .
         "WHERE t.status IN ('open','in_progress','waiting_approval') ORDER BY t.updated_at DESC"
     )->fetchAll();
 

@@ -1,5 +1,5 @@
 <?php
-// Hem – Statustavla överst, sedan kompakta agentrader, öppna trådar och aktivitet.
+// Hem – agenterna högst upp (v0.8), sedan Statustavlan, öppna trådar och aktivitet.
 // Statustavlan visar vad som kräver Christophers uppmärksamhet just nu;
 // board.php (Tavla) äger fortfarande uppgifter och beslut.
 require __DIR__ . '/../src/bootstrap.php';
@@ -8,6 +8,45 @@ require __DIR__ . '/../src/layout.php';
 
 $user = require_login();
 $pdo = db();
+
+// Svara från Hem (v0.8): ett svar i en tråd som väntar på svar, med
+// valfri väckning av agenten som ställde frågan. Svaret postas som
+// användarens svar i tråden (samma som i thread.php). Väljs en agent
+// läggs "@Namn" till i slutet av svaret, synligt, så att bevakningen
+// väcker agenten. Utan val väcks ingen.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reply_from_home') {
+    require_csrf();
+    $replyThreadId = (int)($_POST['thread_id'] ?? 0);
+    $replyBody = trim($_POST['body'] ?? '');
+    $wakeAgent = trim((string)($_POST['wake_agent'] ?? ''));
+    $replyStmt = $pdo->prepare('SELECT id, title, status FROM threads WHERE id = ?');
+    $replyStmt->execute([$replyThreadId]);
+    $replyThread = $replyStmt->fetch();
+    // Bara de fem väckbara agenterna kan väckas – allt annat ignoreras.
+    $wakeable = ['Muse', 'Codex', 'Claude', 'Grok', 'Gemini'];
+    $wakeName = in_array($wakeAgent, $wakeable, true) ? $wakeAgent : '';
+    if (!$replyThread) {
+        $_SESSION['error'] = 'Tråden finns inte.';
+    } elseif (!in_array($replyThread['status'], ['open', 'in_progress', 'waiting_approval'], true)) {
+        $_SESSION['error'] = 'Tråden är inte öppen längre.';
+    } elseif ($replyBody === '') {
+        $_SESSION['error'] = 'Skriv ett svar först.';
+    } else {
+        $finalBody = $replyBody;
+        if ($wakeName !== '') {
+            $finalBody .= "\n\n@" . $wakeName;
+        }
+        preg_match_all('/@([A-Za-z]+)/', $finalBody, $m);
+        $mentions = $m[1] ? implode(',', array_unique($m[1])) : null;
+        $ins = $pdo->prepare("INSERT INTO messages (thread_id, agent_id, author_type, author_name, body, mentions) VALUES (?, NULL, 'user', ?, ?, ?)");
+        $ins->execute([$replyThreadId, $user['email'], $finalBody, $mentions]);
+        log_activity($user['email'], 'Svarade från Hem', $replyThread['title'], $replyThreadId);
+        $_SESSION['notice'] = 'Svaret sparades.' . ($wakeName !== '' ? ' @' . $wakeName . ' väcks vid nästa bevakning.' : '');
+    }
+    header('Location: index.php#sb-reply');
+    exit;
+}
+
 $board = get_status_board_data($pdo);
 
 // Sortera öppna trådar efter åtgärdsbehov: godkännande → väntar på svar
@@ -33,24 +72,31 @@ usort($threads, function (array $a, array $b) use ($board): int {
 $openThreads = count($threads);
 $recent = $pdo->query('SELECT * FROM activity_log ORDER BY created_at DESC LIMIT 8')->fetchAll();
 
-// Kompakt agentvisning på Hem: rader bara för agenter som arbetar eller
-// har tokenvarning – övriga samlas i en diskret summering under.
-$highlight = [];
-$restCounts = ['awake' => 0, 'sleeping' => 0, 'paused' => 0];
-$warnIds = [];
-foreach ($board['token_warnings'] as $w) {
-    $warnIds[(int)$w['id']] = true;
-}
+// Karta id -> agent (för frågeställarens figur i "Väntar på ditt svar").
+$agentsById = [];
 foreach ($board['agents'] as $a) {
-    if ($a['state'] === 'working' || isset($warnIds[(int)$a['id']])) {
-        $highlight[] = $a;
-    } else {
-        $restCounts[$a['state']]++;
-    }
+    $agentsById[(int)$a['id']] = $a;
 }
 
 page_head('Hem', $user);
 ?>
+
+<section aria-label="Agenter">
+  <h2>Agenter</h2>
+  <p class="status-legend">Status: <strong>Arbetar</strong> – har en uppgift igång just nu. <strong>Vaken</strong> – redo, jobbar inte just nu. <strong>Sover</strong> – inte aktiv på länge. <strong>Pausad</strong> – kan inte väckas förrän du startar agenten igen.</p>
+  <div class="agents-top">
+  <?php foreach ($board['agents'] as $a): ?>
+    <div class="agent-top">
+      <?php echo agent_figure($a, $a['state'], 'md'); ?>
+      <span class="agent-name"><?php echo e($a['name']); ?></span>
+      <span class="agent-role"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?></span>
+      <span class="status <?php echo e($a['state']); ?>"><?php echo e(agent_status_label($a['state'])); ?></span>
+      <span class="agent-meta">Senast aktiv: <?php echo e(time_ago($a['last_seen_at'])); ?><?php if ($a['used_today'] > 0): ?> · Tokens idag: <?php echo number_format($a['used_today'], 0, ',', ' '); ?><?php endif; ?><?php if ($a['token_limit'] !== null): ?> · Kvar idag: <?php echo number_format(max(0, $a['token_limit'] - $a['used_today']), 0, ',', ' '); ?><?php endif; ?></span>
+    </div>
+  <?php endforeach; ?>
+  </div>
+  <p class="muted small">Tokens och gränser i detalj finns under <a href="agents.php">Agenter</a>. Utan gräns visas ingen ”kvar”-rad här – gränsen är helt enkelt okänd.</p>
+</section>
 
 <section class="sb" aria-label="Statustavla">
   <div class="sb-head">
@@ -88,15 +134,57 @@ page_head('Hem', $user);
         <?php else: ?>
           <?php foreach ($board['waiting_reply'] as $t): ?>
           <?php
-            $preview = trim((string)preg_replace('/\s+/', ' ', (string)($t['last_body'] ?? '')));
-            if (mb_strlen($preview) > 90) {
-                $preview = mb_substr($preview, 0, 87) . '…';
+            // Frågan explicit: hela det senaste agentmeddelandet, eller
+            // ett generöst utdrag (800 tecken) med länk till tråden.
+            // Känd begränsning: trådar skapade före v0.6 kan ha briefen
+            // sparad som agentmeddelande och räknas felaktigt hit.
+            $fullBody = (string)($t['last_body'] ?? '');
+            $question = $fullBody;
+            $truncated = false;
+            if (mb_strlen($fullBody) > 800) {
+                $question = rtrim(mb_substr($fullBody, 0, 800)) . '…';
+                $truncated = true;
             }
+            // Frågeställarens figur: från agentlistan om den finns där.
+            $asker = isset($t['last_agent_id']) && $t['last_agent_id'] !== null ? ($agentsById[(int)$t['last_agent_id']] ?? null) : null;
+            $askerSlug = $asker ? (string)$asker['slug'] : (string)($t['last_author_slug'] ?? '');
+            $askerState = $asker ? (string)$asker['state'] : 'awake';
+            // Väckning erbjuds bara om frågeställaren är en väckbar agent.
+            $wakeable = ['Muse', 'Codex', 'Claude', 'Grok', 'Gemini'];
+            $canWake = in_array((string)($t['last_author_name'] ?? ''), $wakeable, true);
           ?>
-          <a class="sb-item" href="thread.php?id=<?php echo (int)$t['id']; ?>">
-            <span class="sb-item-title"><?php echo e($t['title']); ?> · <?php echo e(format_short_age($t['last_created_at'])); ?></span>
-            <span class="sb-item-preview"><?php echo e($t['last_author_name']); ?>: “<?php echo e($preview); ?>”</span>
-          </a>
+          <div class="sb-item sb-reply-item">
+            <div class="sb-reply-head">
+              <?php if ($askerSlug !== ''): ?><?php echo agent_figure(['slug' => $askerSlug, 'name' => (string)($t['last_author_name'] ?? 'Agent')], $askerState, 'sm'); ?><?php endif; ?>
+              <div>
+                <span class="sb-item-title"><?php echo e($t['title']); ?></span>
+                <span class="sb-item-meta"><?php echo e($t['last_author_name']); ?> frågar · <?php echo e($t['project'] ?? 'Utan projekt'); ?> · <?php echo e(time_ago($t['last_created_at'])); ?> · <a href="thread.php?id=<?php echo (int)$t['id']; ?>">Öppna tråden</a></span>
+              </div>
+            </div>
+            <div class="sb-question"><?php echo render_body($question); ?><?php if ($truncated): ?> <a href="thread.php?id=<?php echo (int)$t['id']; ?>">Läs resten i tråden</a><?php endif; ?></div>
+            <form method="post" action="index.php" class="sb-reply-form">
+              <?php echo csrf_field(); ?>
+              <input type="hidden" name="action" value="reply_from_home">
+              <input type="hidden" name="thread_id" value="<?php echo (int)$t['id']; ?>">
+              <label for="reply_body_<?php echo (int)$t['id']; ?>">Ditt svar</label>
+              <textarea id="reply_body_<?php echo (int)$t['id']; ?>" name="body" required placeholder="Svara <?php echo e($t['last_author_name']); ?> här…"></textarea>
+              <div class="sb-reply-row">
+                <div>
+                  <label for="wake_<?php echo (int)$t['id']; ?>">Väck agent efter svar</label>
+                  <select id="wake_<?php echo (int)$t['id']; ?>" name="wake_agent">
+                    <?php if ($canWake): ?><option value="<?php echo e($t['last_author_name']); ?>"><?php echo e($t['last_author_name']); ?></option><?php endif; ?>
+                    <option value="">Ingen — bara svara</option>
+                  </select>
+                </div>
+                <button type="submit">Svara</button>
+              </div>
+              <?php if ($canWake): ?>
+                <p class="muted small">Väljer du <?php echo e($t['last_author_name']); ?> läggs @<?php echo e($t['last_author_name']); ?> till i slutet av svaret, synligt, så att bevakningen väcker agenten. Utan val väcks ingen.</p>
+              <?php else: ?>
+                <p class="muted small">Ingen agent kan väckas från det här svaret – det sparas bara i tråden.</p>
+              <?php endif; ?>
+            </form>
+          </div>
           <?php endforeach; ?>
         <?php endif; ?>
       </section>
@@ -169,37 +257,6 @@ page_head('Hem', $user);
     <?php endif; ?>
   </section>
 </section>
-
-<h2>Agenter</h2>
-<p class="status-legend">Status: <strong>Arbetar</strong> – har en uppgift igång just nu. <strong>Vaken</strong> – redo, jobbar inte just nu. <strong>Sover</strong> – inte aktiv på länge. <strong>Pausad</strong> – kan inte väckas förrän du startar agenten igen.</p>
-<?php if ($highlight): ?>
-<ul class="sb-agent-rows">
-<?php foreach ($highlight as $a): ?>
-  <li>
-    <?php echo agent_figure($a, $a['state'], 'sm'); ?>
-    <div class="sb-agent-info">
-      <span class="agent-name"><?php echo e($a['name']); ?></span>
-      <span class="agent-role"><?php echo e($a['role']); ?> · <?php echo e($a['model'] ?? ''); ?></span>
-    </div>
-    <span class="status <?php echo e($a['state']); ?>"><?php echo e(agent_status_label($a['state'])); ?></span>
-    <span class="sb-agent-meta">Senast aktiv: <?php echo e(time_ago($a['last_seen_at'])); ?><?php if ($a['used_today'] > 0): ?> · Tokens idag: <?php echo number_format($a['used_today'], 0, ',', ' '); ?><?php endif; ?><?php if ($a['token_limit'] !== null): ?> · Kvar idag: <?php echo number_format(max(0, $a['token_limit'] - $a['used_today']), 0, ',', ' '); ?><?php endif; ?></span>
-  </li>
-<?php endforeach; ?>
-</ul>
-<?php endif; ?>
-<?php
-  $restParts = [];
-  if ($restCounts['awake'] > 0) {
-      $restParts[] = $restCounts['awake'] . ' vaken';
-  }
-  if ($restCounts['sleeping'] > 0) {
-      $restParts[] = $restCounts['sleeping'] . ' sover';
-  }
-  if ($restCounts['paused'] > 0) {
-      $restParts[] = $restCounts['paused'] . ' pausad';
-  }
-?>
-<p class="muted small"><?php if ($restParts): ?>Övriga: <?php echo e(implode(' · ', $restParts)); ?>. <?php else: ?>Alla agenter visas i raderna ovan. <?php endif; ?>Tokens och gränser i detalj finns under <a href="agents.php">Agenter</a>. Utan gräns visas ingen ”kvar”-rad här – gränsen är helt enkelt okänd.</p>
 
 <div class="home-layout">
   <section aria-label="Öppna trådar">

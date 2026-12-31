@@ -1,7 +1,9 @@
-/* AI-forum v0.7.1 – elegant, lugn, professionell. Mörkt tema, neutrala ytor,
+/* AI-forum v0.8 – elegant, lugn, professionell. Mörkt tema, neutrala ytor,
    en accentfärg, 8 px-rutnät, tunna kanter, enhetliga hörn. Inga gradienter,
    ingen glöd, inga skuggor. Samma stil på alla sidor. Statustavlan (v0.7)
-   lägger till dämpade semantiska statusfärger och platt animation. */
+   lägger till dämpade semantiska statusfärger och platt animation. v0.8:
+   agenterna högst upp på Hem med snarkning (sover) och lugn arbets-bob
+   (jobbar), samt svarsformulär i "Väntar på ditt svar". */
 * { box-sizing: border-box; }
 :root {
   --bg: #0b0e11;
@@ -148,7 +150,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
 .agent-head .status { margin-top: 8px; }
 .agent-meta-line { font-size: 13px; color: var(--muted); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .agent-meta-line:empty { display: none; }
-.figure { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; flex: 0 0 92px; width: 92px; }
+.figure { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 8px; flex: 0 0 92px; width: 92px; }
 .fig-img { position: relative; display: block; width: 92px; height: 101px; border-radius: var(--radius); overflow: hidden; border: 2px solid var(--fig-accent, var(--accent)); }
 .fig-img img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
 .fig-badge { position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--fig-accent, var(--accent)); color: var(--fig-accent, var(--accent)); font-family: monospace; font-weight: 700; }
@@ -160,8 +162,19 @@ footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
 .fig-working .fig-state { color: var(--accent); border-color: rgba(99, 179, 164, 0.5); }
 .fig-sleeping { opacity: 0.75; }
 .fig-sleeping .fig-img { transform: rotate(-4deg) translateY(2px); filter: grayscale(0.4); }
-.zzz { position: absolute; top: 2px; right: 6px; color: var(--muted-strong); font-size: 14px; font-weight: 700; text-shadow: 0 1px 4px #000; }
-.zzz.z2 { font-size: 11px; }
+/* Snarkning (v0.8) – tre bokstäver som stiger och tonar ut i tur och
+   ordning. Ligger utanför .fig-img så att de kan stiga ovanför bilden.
+   Pausade figurer snarkar inte (bara etiketten "Pausad"). */
+.snore { position: absolute; top: -4px; right: 0; z-index: 2; pointer-events: none; line-height: 1; }
+.snore-z { display: inline-block; color: var(--muted-strong); font-weight: 700; font-size: 14px; animation: fig-snore 2.4s ease-out infinite; opacity: 0; }
+.snore-z.z2 { font-size: 11px; animation-delay: 0.8s; }
+.snore-z.z3 { font-size: 9px; animation-delay: 1.6s; }
+@keyframes fig-snore { 0% { opacity: 0; transform: translateY(2px) scale(0.9); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1.1); } }
+/* Arbetsanimation (v0.8) – lugn bob i figurens eget tempo (--fig-bob,
+   sätts i agent_figure()) plus en tjockare accentkant nedtill. Platt,
+   ingen glöd eller skugga. */
+.fig-working .fig-img { border-bottom: 3px solid var(--fig-accent, var(--accent)); animation: fig-bob var(--fig-bob, 2.4s) ease-in-out infinite; }
+@keyframes fig-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 
 /* Tokenmätare – platt, en accent */
 .meter { height: 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 8px 0 4px; }
@@ -266,17 +279,48 @@ footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
 .sb-agent-info .agent-name { display: block; font-size: 15px; font-weight: 650; }
 .sb-agent-info .agent-role { display: block; font-size: 13px; color: var(--muted); }
 .sb-agent-meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Agenter högst upp på Hem (v0.8) – alla sex i en rad på bred skärm. */
+.agents-top { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
+.agent-top { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.agent-top .agent-name { display: block; font-size: 15px; font-weight: 650; }
+.agent-top .agent-role { display: block; font-size: 13px; color: var(--muted); }
+.agent-top .agent-meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* "Väntar på ditt svar" med fråga + svarsformulär (v0.8). */
+.sb-reply-item { display: block; }
+.sb-reply-head { display: flex; gap: 12px; align-items: flex-start; }
+.sb-reply-head > div { min-width: 0; flex: 1; }
+.sb-question { margin: 12px 0 4px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; white-space: pre-wrap; overflow-wrap: break-word; }
+.sb-reply-form { margin-top: 12px; }
+.sb-reply-form label { margin: 8px 0 4px; }
+.sb-reply-form textarea { min-height: 72px; }
+.sb-reply-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 8px; }
+.sb-reply-row > div { flex: 1 1 200px; }
+.sb-reply-row label { margin: 0 0 4px; }
+.sb-reply-row select { width: 100%; }
+
+/* Skapa tråd: inbjuden agent + rolldropdown (v0.8). */
+.invite-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.invite-row label { margin: 0; }
+.invite-row select { width: auto; min-width: 180px; flex: 1 1 180px; max-width: 280px; }
+
 @keyframes sb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 @keyframes sb-slide { from { transform: translateX(-100%); } to { transform: translateX(333%); } }
 @media (prefers-reduced-motion: reduce) {
   .sb-dot, .sb-activity-bar { animation: none; }
   .sb-activity-bar { width: 100%; }
   .sb-meter > span, .sb-seg { transition: none; }
+  /* v0.8: all figur-animation av – snarkningen döljs helt, arbets-boben
+     stannar (accentkanten nedtill finns kvar som statisk markering). */
+  .snore { display: none; }
+  .fig-working .fig-img { animation: none; }
 }
 
 @media (max-width: 1200px) {
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-layout { grid-template-columns: minmax(0, 1fr) 280px; }
+  .agents-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -296,7 +340,11 @@ footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
   header .wrap { padding: 12px 16px; }
   h1 { font-size: 24px; }
   .grid { grid-template-columns: 1fr; }
+  .agents-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   header nav a { padding: 6px 8px; font-size: 13px; }
   table { display: block; overflow-x: auto; }
   .agent-list > li { padding: 16px; }
+}
+@media (max-width: 480px) {
+  .agents-top { grid-template-columns: 1fr; }
 }

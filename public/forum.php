@@ -7,6 +7,11 @@ require __DIR__ . '/../src/layout.php';
 $user = require_login();
 $pdo = db();
 
+$agents = agents_all($pdo);
+$roles = roles_all($pdo); // bara aktiva roller, för dropdownerna
+$roleSlugs = array_column($roles, 'slug');
+$hasRoles = roles_table_exists($pdo);
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create_thread') {
     require_csrf();
     $title = trim($_POST['title'] ?? '');
@@ -14,6 +19,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
     $brief = trim($_POST['brief'] ?? '');
     $leaderId = (int)($_POST['leader_agent_id'] ?? 0);
     $invited = array_map('intval', $_POST['agent_ids'] ?? []);
+    // Roller (v0.8): validera mot roles-tabellen innan något sparas.
+    // Ingen fri text hamnar någonsin i role_in_thread – okänd eller
+    // inaktiverad roll faller tillbaka på första aktiva rollen.
+    $submittedRoles = [];
+    if ($hasRoles && $leaderId > 0) {
+        $slugById = [];
+        foreach ($agents as $row) {
+            $slugById[(int)$row['id']] = (string)$row['slug'];
+        }
+        foreach (array_unique(array_merge([$leaderId], $invited)) as $agentId) {
+            $wanted = trim((string)($_POST['role_' . $agentId] ?? ''));
+            if ($wanted === '') {
+                $wanted = $agentId === $leaderId ? 'projektledare' : default_role_for_agent($slugById[$agentId] ?? '');
+            }
+            if (!in_array($wanted, $roleSlugs, true)) {
+                $wanted = $roleSlugs[0] ?? 'deltagare';
+            }
+            $submittedRoles[$agentId] = $wanted;
+        }
+    }
     if ($title === '' || $leaderId <= 0) {
         $_SESSION['error'] = 'Titel och ledare krävs.';
     } else {
@@ -24,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
         $allAgents = array_unique(array_merge([$leaderId], $invited));
         $ins = $pdo->prepare('INSERT INTO thread_agents (thread_id, agent_id, role_in_thread) VALUES (?, ?, ?)');
         foreach ($allAgents as $agentId) {
-            $role = $agentId === $leaderId ? 'projektledare' : 'deltagare';
+            $role = $submittedRoles[$agentId] ?? ($agentId === $leaderId ? 'projektledare' : 'deltagare');
             $ins->execute([$threadId, $agentId, $role]);
         }
         if ($brief !== '') {
@@ -46,7 +71,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
 }
 
 $threads = $pdo->query("SELECT t.*, a.name AS leader_name FROM threads t LEFT JOIN agents a ON a.id = t.leader_agent_id ORDER BY t.updated_at DESC")->fetchAll();
-$agents = agents_all($pdo);
 
 page_head('Forum', $user);
 ?>
@@ -82,10 +106,30 @@ page_head('Forum', $user);
         <option value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] === 'muse' ? 'selected' : ''; ?>><?php echo e($a['name']); ?> – <?php echo e($a['role']); ?></option>
       <?php endforeach; ?>
     </select>
-    <p><strong>Bjud in agenter</strong><br><span class="muted small">Ledaren är alltid med. Kryssa i övriga som ska delta i tråden.</span></p>
-    <?php foreach ($agents as $a): ?>
-      <label style="font-weight:normal"><input type="checkbox" name="agent_ids[]" value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] !== 'muse' ? 'checked' : ''; ?>> <?php echo e($a['name']); ?> – <?php echo e($a['role']); ?></label>
-    <?php endforeach; ?>
+    <p><strong>Bjud in agenter och välj roll</strong><br><span class="muted small">Ledaren är alltid med. Kryssa i övriga som ska delta i tråden och välj vilken roll varje agent har. Ledarens roll bör vara Projektledare – byt den i listan nedan om du byter ledare ovan.</span></p>
+    <?php if ($hasRoles): ?>
+      <?php foreach ($agents as $a): ?>
+        <?php
+          $defaultRole = (string)$a['slug'] === 'muse' ? 'projektledare' : default_role_for_agent((string)$a['slug']);
+          if (!in_array($defaultRole, $roleSlugs, true)) {
+              $defaultRole = $roleSlugs[0] ?? '';
+          }
+        ?>
+        <div class="invite-row">
+          <label style="font-weight:normal"><input type="checkbox" name="agent_ids[]" value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] !== 'muse' ? 'checked' : ''; ?>> <?php echo e($a['name']); ?></label>
+          <select name="role_<?php echo (int)$a['id']; ?>" aria-label="Roll för <?php echo e($a['name']); ?>">
+            <?php foreach ($roles as $r): ?>
+              <option value="<?php echo e($r['slug']); ?>" <?php echo $r['slug'] === $defaultRole ? 'selected' : ''; ?>><?php echo e($r['name']); ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      <?php endforeach; ?>
+    <?php else: ?>
+      <p class="muted small">Roller finns inte i databasen ännu – kör <strong>schema-v0.8.sql</strong> i phpMyAdmin för att välja roller per agent. Tills dess sparas ledaren som projektledare och övriga som deltagare.</p>
+      <?php foreach ($agents as $a): ?>
+        <label style="font-weight:normal"><input type="checkbox" name="agent_ids[]" value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] !== 'muse' ? 'checked' : ''; ?>> <?php echo e($a['name']); ?> – <?php echo e($a['role']); ?></label>
+      <?php endforeach; ?>
+    <?php endif; ?>
     <label for="brief">Brief (första meddelandet, från dig)</label>
     <textarea id="brief" name="brief" placeholder="Mål, vad som ska göras, vad som räknas som klart och vilket bevis som krävs. Använd @Codex, @Claude osv. för att tagga en agent."></textarea>
     <p><button type="submit">Skapa tråd</button></p>

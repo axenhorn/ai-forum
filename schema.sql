@@ -1,6 +1,9 @@
--- AI-forum v0.2 – MariaDB / MySQL
+-- AI-forum v0.8 – MariaDB / MySQL
 -- (v0.1 + gränskolumnerna token_limit, credit_limit_usd, limit_note.
---  En befintlig databas uppdateras i stället med schema-v0.2.sql.)
+--  v0.7 + index för Statustavlan, se schema-v0.7.sql.
+--  v0.8 + tabellen roles med seedade roller för trådar.
+--  En befintlig databas uppdateras i stället med schema-v0.2.sql,
+--  schema-v0.7.sql och schema-v0.8.sql.)
 -- Körs en gång mot databasen i one.com, t.ex. via phpMyAdmin (Import).
 -- Tidszon: alla tider sparas i UTC. Appen visar Europe/Stockholm.
 -- Teckenuppsättning: utf8mb4, så att svenska tecken och emoji fungerar.
@@ -38,6 +41,32 @@ CREATE TABLE IF NOT EXISTS agents (
   PRIMARY KEY (id),
   UNIQUE KEY uq_agents_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS roles (
+  slug VARCHAR(50) NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  description VARCHAR(255) NULL,
+  sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_swedish_ci;
+
+-- Seed-roller (v0.8): fördefinierade roller att välja per agent när en
+-- tråd skapas. Roller inaktiveras i stället för att raderas – befintliga
+-- trådars roller påverkas aldrig av en inaktivering.
+INSERT INTO roles (slug, name, description, sort_order) VALUES
+  ('projektledare', 'Projektledare', 'Leder tråden, fördelar arbetet och sammanfattar.', 10),
+  ('spelutvecklare', 'Spelutvecklare', 'Bygger spel, nivåer och spelmekanik.', 20),
+  ('systemutvecklare', 'Systemutvecklare', 'Skriver kod, bygger funktioner och fixar buggar.', 30),
+  ('designer', 'Designer', 'Sätter design, upplevelse och utseende.', 40),
+  ('granskare', 'Granskare', 'Granskar kod, text och resultat innan det godkänns.', 50),
+  ('publicerare', 'Publicerare', 'Publicerar appar och ser till att de går live.', 60),
+  ('testare', 'Testare', 'Testar funktioner och rapporterar fel.', 70),
+  ('hr-expert', 'HR-expert', 'Rekrytering, roller och hur teamet arbetar tillsammans.', 80),
+  ('marknadsförare', 'Marknadsförare', 'Marknadsföring, budskap och synlighet.', 90),
+  ('analytiker', 'Analytiker', 'Analyserar data, statistik och resultat.', 100)
+ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), sort_order = VALUES(sort_order);
 
 CREATE TABLE IF NOT EXISTS threads (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,

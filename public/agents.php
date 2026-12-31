@@ -30,6 +30,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_activity($user['email'], 'Uppdaterade gränser för agent', $slug);
             $_SESSION['notice'] = 'Gränserna sparades.';
         }
+    } elseif ($action === 'add_role') {
+        // Roller (v0.8): slug härleds från namnet, aldrig fri text från formuläret.
+        if (!roles_table_exists($pdo)) {
+            $_SESSION['error'] = 'Rolltabellen finns inte i databasen ännu. Kör schema-v0.8.sql i phpMyAdmin först (se README.md).';
+        } else {
+            $roleName = trim((string)($_POST['role_name'] ?? ''));
+            $roleDesc = trim((string)($_POST['role_description'] ?? ''));
+            $newSlug = role_slugify($roleName);
+            if ($roleName === '' || $newSlug === '') {
+                $_SESSION['error'] = 'Rollen behöver ett namn som går att göra en slug av.';
+            } else {
+                $exists = $pdo->prepare('SELECT slug FROM roles WHERE slug = ?');
+                $exists->execute([$newSlug]);
+                if ($exists->fetch()) {
+                    $_SESSION['error'] = 'Rollen finns redan.';
+                } else {
+                    $maxOrder = (int)$pdo->query('SELECT COALESCE(MAX(sort_order), 0) FROM roles')->fetchColumn();
+                    $pdo->prepare('INSERT INTO roles (slug, name, description, sort_order, active) VALUES (?, ?, ?, ?, 1)')
+                        ->execute([$newSlug, mb_substr($roleName, 0, 100), $roleDesc !== '' ? mb_substr($roleDesc, 0, 255) : null, $maxOrder + 10]);
+                    log_activity($user['email'], 'Lade till roll', $roleName);
+                    $_SESSION['notice'] = 'Rollen "' . $roleName . '" lades till.';
+                }
+            }
+        }
+    } elseif ($action === 'toggle_role') {
+        $roleSlug = trim((string)($_POST['role_slug'] ?? ''));
+        if (!roles_table_exists($pdo) || $roleSlug === '') {
+            $_SESSION['error'] = 'Rollen finns inte.';
+        } else {
+            $roleStmt = $pdo->prepare('SELECT slug, name, active FROM roles WHERE slug = ?');
+            $roleStmt->execute([$roleSlug]);
+            $roleRow = $roleStmt->fetch();
+            if (!$roleRow) {
+                $_SESSION['error'] = 'Rollen finns inte.';
+            } else {
+                // Inaktivering döljer rollen i dropdownen. Befintliga trådars
+                // roller påverkas inte – role_in_thread är fristående text.
+                $newActive = (int)$roleRow['active'] === 1 ? 0 : 1;
+                $pdo->prepare('UPDATE roles SET active = ? WHERE slug = ?')->execute([$newActive, $roleSlug]);
+                log_activity($user['email'], $newActive === 1 ? 'Aktiverade roll' : 'Inaktiverade roll', (string)$roleRow['name']);
+                $_SESSION['notice'] = 'Rollen "' . $roleRow['name'] . '" är nu ' . ($newActive === 1 ? 'aktiv.' : 'inaktiverad.');
+            }
+        }
     }
     header('Location: agents.php');
     exit;
@@ -110,6 +153,47 @@ page_head('Agenter', $user);
       </form>
     </div>
   <?php endforeach; ?>
+<?php endif; ?>
+
+<h2>Roller</h2>
+<?php $hasRoles = roles_table_exists($pdo); $allRoles = $hasRoles ? roles_all($pdo, false) : []; ?>
+<?php if (!$hasRoles): ?>
+  <div class="empty"><p>Rolltabellen finns inte i databasen ännu.</p><p>Kör <strong>schema-v0.8.sql</strong> i phpMyAdmin för databasen ai_forum (Import-fliken) och ladda sedan om den här sidan. Tills dess sparas ledaren som projektledare och övriga som deltagare när en tråd skapas.</p></div>
+<?php else: ?>
+  <p class="muted">Roller väljs per agent när en tråd skapas. En inaktiverad roll syns inte i dropdownen, men trådar som redan använder den påverkas inte. Roller raderas aldrig här – inaktivera i stället.</p>
+  <table><tr><th>Roll</th><th>Beskrivning</th><th>Status</th><th></th></tr>
+  <?php foreach ($allRoles as $r): ?>
+    <tr>
+      <td><strong><?php echo e($r['name']); ?></strong><br><span class="muted small"><?php echo e($r['slug']); ?></span></td>
+      <td><?php echo e($r['description'] ?? '–'); ?></td>
+      <td><?php echo (int)$r['active'] === 1 ? 'Aktiv' : 'Inaktiverad'; ?></td>
+      <td>
+        <form method="post" action="agents.php" class="inline-form">
+          <?php echo csrf_field(); ?>
+          <input type="hidden" name="action" value="toggle_role">
+          <input type="hidden" name="role_slug" value="<?php echo e($r['slug']); ?>">
+          <button type="submit" class="secondary"><?php echo (int)$r['active'] === 1 ? 'Inaktivera' : 'Aktivera'; ?></button>
+        </form>
+      </td>
+    </tr>
+  <?php endforeach; ?>
+  </table>
+  <div class="card">
+    <strong>Lägg till roll</strong>
+    <form method="post" action="agents.php" class="limit-form">
+      <?php echo csrf_field(); ?>
+      <input type="hidden" name="action" value="add_role">
+      <div>
+        <label for="role_name">Namn</label>
+        <input type="text" id="role_name" name="role_name" maxlength="100" required placeholder="t.ex. Ljuddesigner">
+      </div>
+      <div>
+        <label for="role_description">Beskrivning</label>
+        <input type="text" id="role_description" name="role_description" maxlength="255" placeholder="Kort beskrivning av rollen">
+      </div>
+      <div><button type="submit">Lägg till roll</button></div>
+    </form>
+  </div>
 <?php endif; ?>
 
 <h2>Tokenanvändning per agent (senaste 20)</h2>
