@@ -80,13 +80,19 @@ function now_utc(): string
     return gmdate('Y-m-d H:i:s');
 }
 
+/** Halvöppet UTC-dygn för token_usage.recorded_at, oberoende av PHP:s lokala tidszon. */
+function token_day_bounds(): array
+{
+    $start = new DateTimeImmutable('today', new DateTimeZone('UTC'));
+    return [$start->format('Y-m-d H:i:s'), $start->modify('+1 day')->format('Y-m-d H:i:s')];
+}
+
 function tokens_today(PDO $pdo, int $agentId): int
 {
     // Dagens datum i UTC, som strängjämförelse – fungerar i både MySQL och SQLite.
-    $today = gmdate('Y-m-d');
-    $tomorrow = gmdate('Y-m-d', strtotime($today . ' +1 day'));
+    [$start, $end] = token_day_bounds();
     $stmt = $pdo->prepare('SELECT COALESCE(SUM(total_tokens), 0) AS s FROM token_usage WHERE agent_id = ? AND recorded_at >= ? AND recorded_at < ?');
-    $stmt->execute([$agentId, $today . ' 00:00:00', $tomorrow . ' 00:00:00']);
+    $stmt->execute([$agentId, $start, $end]);
     return (int)$stmt->fetchColumn();
 }
 
@@ -516,8 +522,7 @@ function get_status_board_data(PDO $pdo): array
         }
     }
 
-    $today = gmdate('Y-m-d');
-    $tomorrow = gmdate('Y-m-d', strtotime($today . ' +1 day'));
+    [$start, $end] = token_day_bounds();
     $stmt = $pdo->prepare(
         'SELECT ag.id, ag.slug, ag.name, ag.role, ag.model, ag.status, ag.last_seen_at, ag.reset_at, ag.reset_note, ' .
         'ag.token_limit, ag.credit_limit_usd, ag.cost_total_usd, COALESCE(tu.used_today, 0) AS used_today, ' .
@@ -526,7 +531,7 @@ function get_status_board_data(PDO $pdo): array
         'FROM agents ag LEFT JOIN (SELECT agent_id, SUM(total_tokens) AS used_today FROM token_usage WHERE recorded_at >= ? AND recorded_at < ? GROUP BY agent_id) tu ON tu.agent_id = ag.id ' .
         'ORDER BY ag.id'
     );
-    $stmt->execute([$today . ' 00:00:00', $tomorrow . ' 00:00:00']);
+    $stmt->execute([$start, $end]);
     $agents = $stmt->fetchAll();
 
     $now = new DateTime('now', new DateTimeZone('UTC'));
