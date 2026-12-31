@@ -12,6 +12,9 @@ function page_head(string $title, ?array $user): void
     echo '<meta name="color-scheme" content="dark">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . ' – AI-forum</title>';
+    echo '<link rel="icon" href="favicon.ico" sizes="any">';
+    echo '<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">';
+    echo '<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">';
     echo '<link rel="stylesheet" href="assets/style.css"></head><body>';
     echo '<header><div class="wrap"><a href="index.php" class="brand">'
         . '<span class="dot" aria-hidden="true"></span>'
@@ -48,3 +51,4 @@ function page_foot(): void
 {
     echo '</main><footer>AI-forum v0.11 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
 }
+
