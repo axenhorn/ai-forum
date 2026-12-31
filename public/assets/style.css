@@ -1,4 +1,4 @@
-/* AI-forum v0.7 – elegant, lugn, professionell. Mörkt tema, neutrala ytor,
+/* AI-forum v0.7.1 – elegant, lugn, professionell. Mörkt tema, neutrala ytor,
    en accentfärg, 8 px-rutnät, tunna kanter, enhetliga hörn. Inga gradienter,
    ingen glöd, inga skuggor. Samma stil på alla sidor. Statustavlan (v0.7)
    lägger till dämpade semantiska statusfärger och platt animation. */
@@ -209,6 +209,10 @@ footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
 .sb-kpi-blue .num { color: var(--st-blue-fg); }
 .sb-kpi-teal .num { color: var(--st-teal-fg); }
 .sb-kpi-red .num { color: var(--st-red-fg); }
+.sb-kpi-amber { background: var(--st-amber-bg); border-color: var(--st-amber-border); }
+.sb-kpi-blue { background: var(--st-blue-bg); border-color: var(--st-blue-border); }
+.sb-kpi-teal { background: var(--st-teal-bg); border-color: var(--st-teal-border); }
+.sb-kpi-red { background: var(--st-red-bg); border-color: var(--st-red-border); }
 .sb-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
 .sb-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .sb-panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
@@ -217,6 +221,10 @@ footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
 .sb-blue h3 { color: var(--st-blue-fg); }
 .sb-teal h3 { color: var(--st-teal-fg); }
 .sb-red h3 { color: var(--st-red-fg); }
+.sb-amber { background: var(--st-amber-bg); border-color: var(--st-amber-border); }
+.sb-blue { background: var(--st-blue-bg); border-color: var(--st-blue-border); }
+.sb-teal { background: var(--st-teal-bg); border-color: var(--st-teal-border); }
+.sb-red { background: var(--st-red-bg); border-color: var(--st-red-border); }
 .sb-item { display: block; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: var(--surface); color: var(--text); }
 .sb-item:last-child { margin-bottom: 0; }
 .sb-item:hover { text-decoration: none; border-color: var(--border-strong); }
