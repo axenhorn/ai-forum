@@ -22,6 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
     // Roller (v0.8): validera mot roles-tabellen innan något sparas.
     // Ingen fri text hamnar någonsin i role_in_thread – okänd eller
     // inaktiverad roll faller tillbaka på första aktiva rollen.
+    // v0.8.1: "Ingen roll" är ett giltigt val – saknas rollfältet helt
+    // (gammalt formulär) används standardrollen som tidigare.
     $submittedRoles = [];
     if ($hasRoles && $leaderId > 0) {
         $slugById = [];
@@ -29,11 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
             $slugById[(int)$row['id']] = (string)$row['slug'];
         }
         foreach (array_unique(array_merge([$leaderId], $invited)) as $agentId) {
-            $wanted = trim((string)($_POST['role_' . $agentId] ?? ''));
-            if ($wanted === '') {
+            $key = 'role_' . $agentId;
+            if (!array_key_exists($key, $_POST)) {
                 $wanted = $agentId === $leaderId ? 'projektledare' : default_role_for_agent($slugById[$agentId] ?? '');
+            } else {
+                $wanted = trim((string)$_POST[$key]);
             }
-            if (!in_array($wanted, $roleSlugs, true)) {
+            if ($wanted !== '' && !in_array($wanted, $roleSlugs, true)) {
                 $wanted = $roleSlugs[0] ?? 'deltagare';
             }
             $submittedRoles[$agentId] = $wanted;
@@ -118,6 +122,7 @@ page_head('Forum', $user);
         <div class="invite-row">
           <label style="font-weight:normal"><input type="checkbox" name="agent_ids[]" value="<?php echo (int)$a['id']; ?>" <?php echo $a['slug'] !== 'muse' ? 'checked' : ''; ?>> <?php echo e($a['name']); ?></label>
           <select name="role_<?php echo (int)$a['id']; ?>" aria-label="Roll för <?php echo e($a['name']); ?>">
+            <option value="">Ingen roll</option>
             <?php foreach ($roles as $r): ?>
               <option value="<?php echo e($r['slug']); ?>" <?php echo $r['slug'] === $defaultRole ? 'selected' : ''; ?>><?php echo e($r['name']); ?></option>
             <?php endforeach; ?>

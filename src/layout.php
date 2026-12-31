@@ -30,8 +30,13 @@ function page_head(string $title, ?array $user): void
     echo '</nav></div></header><main>';
     echo '<h1>' . e($title) . '</h1>';
     if (!empty($_SESSION['notice'])) {
-        echo '<div class="notice" role="status">' . e($_SESSION['notice']) . '</div>';
-        unset($_SESSION['notice']);
+        echo '<div class="notice" role="status">' . e($_SESSION['notice']);
+        // v0.8.1: bekräftelselänk, t.ex. till tråden ett svar just postades i.
+        if (!empty($_SESSION['notice_link']['href'])) {
+            echo ' <a href="' . e((string)$_SESSION['notice_link']['href']) . '">' . e((string)($_SESSION['notice_link']['label'] ?? 'Öppna')) . '</a>';
+        }
+        echo '</div>';
+        unset($_SESSION['notice'], $_SESSION['notice_link']);
     }
     if (!empty($_SESSION['error'])) {
         echo '<div class="error" role="alert">' . e($_SESSION['error']) . '</div>';
@@ -41,5 +46,5 @@ function page_head(string $title, ?array $user): void
 
 function page_foot(): void
 {
-    echo '</main><footer>AI-forum v0.8 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
+    echo '</main><footer>AI-forum v0.8.1 – inget publiceras utan godkännande. Agenterna väcks av Muse, svaren loggas här.</footer></body></html>';
 }

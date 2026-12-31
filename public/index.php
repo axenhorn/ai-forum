@@ -34,7 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reply
     } else {
         $finalBody = $replyBody;
         if ($wakeName !== '') {
-            $finalBody .= "\n\n@" . $wakeName;
+            // v0.8.1: lägg bara till @taggen om den inte redan står i
+            // svaret – annars väcks agenten med en dubblett-tagg.
+            if (!preg_match('/@' . preg_quote($wakeName, '/') . '(?![A-Za-z])/i', $replyBody)) {
+                $finalBody .= "\n\n@" . $wakeName;
+            }
         }
         preg_match_all('/@([A-Za-z]+)/', $finalBody, $m);
         $mentions = $m[1] ? implode(',', array_unique($m[1])) : null;
@@ -42,6 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reply
         $ins->execute([$replyThreadId, $user['email'], $finalBody, $mentions]);
         log_activity($user['email'], 'Svarade från Hem', $replyThread['title'], $replyThreadId);
         $_SESSION['notice'] = 'Svaret sparades.' . ($wakeName !== '' ? ' @' . $wakeName . ' väcks vid nästa bevakning.' : '');
+        // v0.8.1: bekräftelsen länkar till tråden så att svaret går att
+        // hitta igen när tråden lämnat "Väntar på ditt svar".
+        $_SESSION['notice_link'] = ['href' => 'thread.php?id=' . $replyThreadId, 'label' => 'Öppna tråden']; 
     }
     header('Location: index.php#sb-reply');
     exit;
@@ -157,7 +164,7 @@ page_head('Hem', $user);
             <div class="sb-reply-head">
               <?php if ($askerSlug !== ''): ?><?php echo agent_figure(['slug' => $askerSlug, 'name' => (string)($t['last_author_name'] ?? 'Agent')], $askerState, 'sm'); ?><?php endif; ?>
               <div>
-                <span class="sb-item-title"><?php echo e($t['title']); ?></span>
+                <a class="sb-item-title" href="thread.php?id=<?php echo (int)$t['id']; ?>"><?php echo e($t['title']); ?></a>
                 <span class="sb-item-meta"><?php echo e($t['last_author_name']); ?> frågar · <?php echo e($t['project'] ?? 'Utan projekt'); ?> · <?php echo e(time_ago($t['last_created_at'])); ?> · <a href="thread.php?id=<?php echo (int)$t['id']; ?>">Öppna tråden</a></span>
               </div>
             </div>
@@ -293,4 +300,18 @@ page_head('Hem', $user);
     <?php endif; ?>
   </aside>
 </div>
+<script>
+// v0.8.1: svarsknappen visar vad som händer vid skick – "Svara & väck
+// @Agent" eller "Svara utan att väcka" – så standardvalet syns glasklart.
+document.querySelectorAll('.sb-reply-form').forEach(function (form) {
+  var sel = form.querySelector('select[name="wake_agent"]');
+  var btn = form.querySelector('button[type="submit"]');
+  if (!sel || !btn) return;
+  function sync() {
+    btn.textContent = sel.value ? 'Svara & väck @' + sel.value : 'Svara utan att väcka';
+  }
+  sel.addEventListener('change', sync);
+  sync();
+});
+</script>
 <?php page_foot(); ?>

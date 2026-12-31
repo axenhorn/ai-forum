@@ -116,7 +116,8 @@ page_head($thread['title'], $user);
 <p><strong>Deltagare:</strong></p>
 <div class="participants">
 <?php foreach ($participants as $p): ?>
-  <span class="participant"><?php echo agent_figure($p, agent_state($pdo, $p), 'sm'); ?><span><strong><?php echo e($p['name']); ?></strong><br><span class="muted small"><?php echo e(role_label($pdo, (string)$p['role_in_thread'])); ?></span></span></span>
+  <?php $pRole = role_label($pdo, (string)$p['role_in_thread']); ?>
+  <span class="participant"><?php echo agent_figure($p, agent_state($pdo, $p), 'sm'); ?><span><strong><?php echo e($p['name']); ?></strong><?php if ($pRole !== ''): ?><br><span class="muted small"><?php echo e($pRole); ?></span><?php endif; ?></span></span>
 <?php endforeach; ?>
 </div>
 
