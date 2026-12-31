@@ -1,9 +1,10 @@
-/* AI-forum v0.8.1 – elegant, lugn, professionell. Mörkt tema, neutrala ytor,
+/* AI-forum v0.9 – elegant, lugn, professionell. Mörkt tema, neutrala ytor,
    en accentfärg, 8 px-rutnät, tunna kanter, enhetliga hörn. Inga gradienter,
    ingen glöd, inga skuggor. Samma stil på alla sidor. Statustavlan (v0.7)
    lägger till dämpade semantiska statusfärger och platt animation. v0.8:
    agenterna högst upp på Hem med snarkning (sover) och lugn arbets-bob
-   (jobbar), samt svarsformulär i "Väntar på ditt svar". */
+   (jobbar), samt svarsformulär i "Väntar på ditt svar". v0.9: i kön visas
+   bara den explicita frågan till Christopher (max två meningar). */
 * { box-sizing: border-box; }
 :root {
   --bg: #0b0e11;
@@ -287,11 +288,15 @@ footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
 .agent-top .agent-role { display: block; font-size: 13px; color: var(--muted); }
 .agent-top .agent-meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* "Väntar på ditt svar" med fråga + svarsformulär (v0.8). */
+/* "Väntar på ditt svar" med fråga + svarsformulär (v0.8, v0.9: bara
+   den explicita frågan syns – hela svaret ligger ihopfällt). */
 .sb-reply-item { display: block; }
 .sb-reply-head { display: flex; gap: 12px; align-items: flex-start; }
 .sb-reply-head > div { min-width: 0; flex: 1; }
-.sb-question { margin: 12px 0 4px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; white-space: pre-wrap; overflow-wrap: break-word; }
+.sb-question { margin: 12px 0 4px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 15px; line-height: 1.5; overflow-wrap: break-word; }
+.sb-full-answer { margin: 4px 0 8px; font-size: 14px; }
+.sb-full-answer summary { cursor: pointer; color: var(--muted); }
+.sb-full-body { margin-top: 8px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: break-word; }
 .sb-reply-form { margin-top: 12px; }
 .sb-reply-form label { margin: 8px 0 4px; }
 .sb-reply-form textarea { min-height: 72px; }

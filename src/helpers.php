@@ -333,9 +333,48 @@ function role_slugify(string $name): string
 /* ------------------------------------------------------------------ */
 /* Statustavla (v0.7). Data till startsidans översta sektion: vad     */
 /* kräver Christophers uppmärksamhet just nu. Tre frågor totalt,      */
-/* inga N+1-queries. "Väntar på ditt svar" = öppen tråd vars senaste  */
-/* meddelande är skrivet av en agent, inte av Christopher.            */
+/* inga N+1-queries. "Väntar på ditt svar" (v0.9) = öppen tråd vars   */
+/* senaste agentmeddelande innehåller en explicit fråga till           */
+/* Christopher – "Fråga till Christopher: ..." (max två meningar).    */
+/* En rapport, en överlämning till en annan agent eller ett svar utan  */
+/* fråga hamnar alltså inte i kön, även om agenten skrev sist.        */
 /* ------------------------------------------------------------------ */
+
+/** Plocka ut den explicita frågan till Christopher ur ett agent-
+ *  meddelande. Markören är "Fråga till Christopher:" – texten efter
+ *  den, fram till tom rad, rubrik eller @tagg, max två meningar och
+ *  max 280 tecken. Returnerar null när meddelandet inte ställer
+ *  någon fråga till Christopher. */
+function extract_christopher_question(string $body): ?string
+{
+    if (!preg_match('/Fråga till Christopher\s*:?\s*(.+)/ius', $body, $m)) {
+        return null;
+    }
+    $text = trim($m[1]);
+    // Stoppa vid tom rad, markdown-rubrik eller en @tagg-rad.
+    $lines = preg_split('/\R/', $text) ?: [];
+    $kept = [];
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || str_starts_with($line, '@')) {
+            break;
+        }
+        $kept[] = $line;
+    }
+    $text = trim(implode(' ', $kept));
+    if ($text === '') {
+        return null;
+    }
+    // Max två meningar: dela på . ! ? följt av mellanslag/stor bokstav.
+    if (preg_match_all('/[^.!?]+[.!?]/u', $text, $sentences) && count($sentences[0]) > 2) {
+        $text = trim($sentences[0][0] . ' ' . $sentences[0][1]);
+    }
+    $text = trim(str_replace(['**', '`'], '', $text));
+    if (mb_strlen($text) > 280) {
+        $text = rtrim(mb_substr($text, 0, 280)) . '…';
+    }
+    return $text !== '' ? $text : null;
+}
 
 /** Kort ålder: "just nu", "4 m", "2 t", "3 d" eller datum. Tider i UTC i DB. */
 function format_short_age(?string $datetime): string
@@ -452,8 +491,13 @@ function get_status_board_data(PDO $pdo): array
             $approval[] = $t;
         } elseif (in_array($t['status'], ['open', 'in_progress'], true)
             && ($t['last_author_type'] ?? null) === 'agent') {
-            $waitingReply[] = $t;
-            $waitingReplyIds[] = (int)$t['id'];
+            // v0.9: bara trådar med en explicit fråga till Christopher.
+            $question = extract_christopher_question((string)($t['last_body'] ?? ''));
+            if ($question !== null) {
+                $t['question_text'] = $question;
+                $waitingReply[] = $t;
+                $waitingReplyIds[] = (int)$t['id'];
+            }
         }
     }
 

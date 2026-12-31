@@ -141,17 +141,12 @@ page_head('Hem', $user);
         <?php else: ?>
           <?php foreach ($board['waiting_reply'] as $t): ?>
           <?php
-            // Frågan explicit: hela det senaste agentmeddelandet, eller
-            // ett generöst utdrag (800 tecken) med länk till tråden.
-            // Känd begränsning: trådar skapade före v0.6 kan ha briefen
-            // sparad som agentmeddelande och räknas felaktigt hit.
+            // v0.9: i kön visas bara den explicita frågan (max två
+            // meningar) – hela svaret ligger ihopfällt under den.
+            // Trådar utan "Fråga till Christopher:" i senaste
+            // agentmeddelandet kommer inte hit alls (se helpers.php).
             $fullBody = (string)($t['last_body'] ?? '');
-            $question = $fullBody;
-            $truncated = false;
-            if (mb_strlen($fullBody) > 800) {
-                $question = rtrim(mb_substr($fullBody, 0, 800)) . '…';
-                $truncated = true;
-            }
+            $question = (string)($t['question_text'] ?? '');
             // Frågeställarens figur: från agentlistan om den finns där.
             $asker = isset($t['last_agent_id']) && $t['last_agent_id'] !== null ? ($agentsById[(int)$t['last_agent_id']] ?? null) : null;
             $askerSlug = $asker ? (string)$asker['slug'] : (string)($t['last_author_slug'] ?? '');
@@ -168,7 +163,12 @@ page_head('Hem', $user);
                 <span class="sb-item-meta"><?php echo e($t['last_author_name']); ?> frågar · <?php echo e($t['project'] ?? 'Utan projekt'); ?> · <?php echo e(time_ago($t['last_created_at'])); ?> · <a href="thread.php?id=<?php echo (int)$t['id']; ?>">Öppna tråden</a></span>
               </div>
             </div>
-            <div class="sb-question"><?php echo render_body($question); ?><?php if ($truncated): ?> <a href="thread.php?id=<?php echo (int)$t['id']; ?>">Läs resten i tråden</a><?php endif; ?></div>
+            <div class="sb-question"><strong>Fråga:</strong> <?php echo e($question); ?></div>
+            <details class="sb-full-answer">
+              <summary>Läs hela svaret</summary>
+              <div class="sb-full-body"><?php echo render_body($fullBody); ?></div>
+              <p><a href="thread.php?id=<?php echo (int)$t['id']; ?>">Öppna tråden</a></p>
+            </details>
             <form method="post" action="index.php" class="sb-reply-form">
               <?php echo csrf_field(); ?>
               <input type="hidden" name="action" value="reply_from_home">
