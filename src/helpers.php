@@ -202,14 +202,29 @@ function agent_figure(array $agent, string $state, string $size = 'md'): string
     $badgeSize = $badge === '</>' ? '0.55rem' : '0.7rem';
     // Arbetsanimation (v0.8): lugn bob i figurens eget tempo, via
     // --fig-bob. CSS: .fig-working .fig-img.
+    // v0.10 (pilot, bara Muse/Clint): finns en animerad
+    // <slug>-working.webp ersätter den WebP-filen bobben när agenten
+    // jobbar – statisk PNG annars. Frame 0 i WebP-filen är identisk
+    // med PNG-filen, så växlingen blir sömlös. Saknas WebP-filen
+    // används PNG + bob som förut (fallback för övriga agenter).
     $imgStyle = '--fig-accent:' . e($accent);
     if ($state === 'working') {
         $imgStyle .= '; --fig-bob:' . number_format((float)($cfg['bob'] ?? 2.4), 1) . 's';
     }
-    return '<div class="figure fig-' . e($visual) . ' fig-' . e($size) . '" role="img" aria-label="' . e($name) . ' – ' . e($label) . '">'
+    $workFile = __DIR__ . '/../public/assets/agents/' . $slug . '-working.webp';
+    $hasWork = $slug !== '' && is_file($workFile);
+    $staticVer = is_file(__DIR__ . '/../public/assets/agents/' . $slug . '.png')
+        ? (int)filemtime(__DIR__ . '/../public/assets/agents/' . $slug . '.png') : 1;
+    $workVer = $hasWork ? (int)filemtime($workFile) : 1;
+    $figureClass = 'figure fig-' . e($visual) . ' fig-' . e($size) . ($hasWork ? ' fig-has-webp' : '');
+    $workImg = $hasWork
+        ? '<img class="fig-img-work" src="assets/agents/' . e($slug) . '-working.webp?v=' . $workVer . '" alt="" aria-hidden="true" loading="lazy">'
+        : '';
+    return '<div class="' . $figureClass . '" role="img" aria-label="' . e($name) . ' – ' . e($label) . '">'
         . $snore
         . '<span class="fig-img" style="' . $imgStyle . '">'
-        . '<img src="assets/agents/' . e($slug) . '.png" alt="" loading="lazy">'
+        . '<img class="fig-img-static" src="assets/agents/' . e($slug) . '.png?v=' . $staticVer . '" alt="" loading="lazy">'
+        . $workImg
         . '<span class="fig-badge" style="font-size:' . $badgeSize . '">' . e($badge) . '</span>'
         . '</span>'
         . '<span class="fig-state">' . e($label) . '</span></div>';
