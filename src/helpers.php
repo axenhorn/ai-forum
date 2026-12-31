@@ -242,3 +242,240 @@ function agent_limit_info(PDO $pdo, array $agent): array
         'limit_note' => $agent['limit_note'] ?? null,
     ];
 }
+
+/* ------------------------------------------------------------------ */
+/* Statustavla (v0.7). Data till startsidans översta sektion: vad     */
+/* kräver Christophers uppmärksamhet just nu. Tre frågor totalt,      */
+/* inga N+1-queries. "Väntar på ditt svar" = öppen tråd vars senaste  */
+/* meddelande är skrivet av en agent, inte av Christopher.            */
+/* ------------------------------------------------------------------ */
+
+/** Kort ålder: "just nu", "4 m", "2 t", "3 d" eller datum. Tider i UTC i DB. */
+function format_short_age(?string $datetime): string
+{
+    if (!$datetime) {
+        return '–';
+    }
+    try {
+        $then = new DateTime($datetime, new DateTimeZone('UTC'));
+    } catch (Exception $ex) {
+        return '–';
+    }
+    $then->setTimezone(new DateTimeZone('Europe/Stockholm'));
+    $now = new DateTime('now', new DateTimeZone('Europe/Stockholm'));
+    $diff = $now->getTimestamp() - $then->getTimestamp();
+    if ($diff < 60) {
+        return 'just nu';
+    }
+    if ($diff < 3600) {
+        return (int)floor($diff / 60) . ' m';
+    }
+    if ($diff < 86400) {
+        return (int)floor($diff / 3600) . ' t';
+    }
+    if ($diff < 7 * 86400) {
+        return (int)floor($diff / 86400) . ' d';
+    }
+    return $then->format('Y-m-d');
+}
+
+/** Tokennivå mot dagsgräns: 'ok' (< 80 %), 'warn' (80–94 %), 'crit' (>= 95 %). */
+function token_level(int $used, int $limit): string
+{
+    if ($limit <= 0) {
+        return 'ok';
+    }
+    $pct = $used / $limit * 100;
+    if ($pct >= 95) {
+        return 'crit';
+    }
+    if ($pct >= 80) {
+        return 'warn';
+    }
+    return 'ok';
+}
+
+/** Gruppera öppna trådar per projekt till räknare och stapelandelar.
+ *  Kategorierna är disjunkta: godkännande, väntar-svar, aktiv, vilande. */
+function build_project_summary(array $threads, array $waitingReplyIds): array
+{
+    $byProject = [];
+    foreach ($threads as $t) {
+        $project = trim((string)($t['project'] ?? ''));
+        if ($project === '') {
+            $project = 'Utan projekt';
+        }
+        if (!isset($byProject[$project])) {
+            $byProject[$project] = ['project' => $project, 'total' => 0, 'approval' => 0, 'reply' => 0, 'active' => 0, 'resting' => 0];
+        }
+        $row = &$byProject[$project];
+        $row['total']++;
+        if ($t['status'] === 'waiting_approval') {
+            $row['approval']++;
+        } elseif (in_array((int)$t['id'], $waitingReplyIds, true)) {
+            $row['reply']++;
+        } elseif ($t['status'] === 'in_progress') {
+            $row['active']++;
+        } else {
+            $row['resting']++;
+        }
+        unset($row);
+    }
+    $out = array_values($byProject);
+    foreach ($out as &$row) {
+        $total = max(1, $row['total']);
+        $row['pct'] = [
+            'approval' => round($row['approval'] / $total * 100, 1),
+            'reply' => round($row['reply'] / $total * 100, 1),
+            'active' => round($row['active'] / $total * 100, 1),
+            'resting' => round($row['resting'] / $total * 100, 1),
+        ];
+    }
+    unset($row);
+    usort($out, fn(array $a, array $b): int => $b['total'] <=> $a['total']);
+    return $out;
+}
+
+/** Hämta allt Statustavlan behöver i tre frågor.
+ *  1) Öppna trådar med ledare + senaste meddelande (MAX(id)-join).
+ *  2) Agenter med tokens idag + om de har uppgift i 'doing' / öppen tråd.
+ *  3) Inga fler – projektsummering och köer byggs i PHP från 1).
+ *  Agentens 'state' beräknas här med samma regler som agent_state():
+ *  pausad / uppgift i 'doing' eller öppen tråd + sedd < 6 t = arbetar /
+ *  länge osedd utan öppen tråd = sover / annars vaken. */
+function get_status_board_data(PDO $pdo): array
+{
+    $threads = $pdo->query(
+        'SELECT t.id, t.title, t.project, t.status, t.leader_agent_id, t.created_at, t.updated_at, ' .
+        'a.name AS leader_name, m.author_type AS last_author_type, m.author_name AS last_author_name, ' .
+        'm.body AS last_body, m.created_at AS last_created_at ' .
+        'FROM threads t LEFT JOIN agents a ON a.id = t.leader_agent_id ' .
+        'LEFT JOIN (SELECT thread_id, MAX(id) AS last_id FROM messages GROUP BY thread_id) lm ON lm.thread_id = t.id ' .
+        'LEFT JOIN messages m ON m.id = lm.last_id ' .
+        "WHERE t.status IN ('open','in_progress','waiting_approval') ORDER BY t.updated_at DESC"
+    )->fetchAll();
+
+    $approval = [];
+    $waitingReply = [];
+    $waitingReplyIds = [];
+    foreach ($threads as $t) {
+        if ($t['status'] === 'waiting_approval') {
+            $approval[] = $t;
+        } elseif (in_array($t['status'], ['open', 'in_progress'], true)
+            && ($t['last_author_type'] ?? null) === 'agent') {
+            $waitingReply[] = $t;
+            $waitingReplyIds[] = (int)$t['id'];
+        }
+    }
+
+    $today = gmdate('Y-m-d');
+    $tomorrow = gmdate('Y-m-d', strtotime($today . ' +1 day'));
+    $stmt = $pdo->prepare(
+        'SELECT ag.id, ag.slug, ag.name, ag.role, ag.model, ag.status, ag.last_seen_at, ag.reset_at, ag.reset_note, ' .
+        'ag.token_limit, ag.credit_limit_usd, ag.cost_total_usd, COALESCE(tu.used_today, 0) AS used_today, ' .
+        "EXISTS (SELECT 1 FROM tasks tk WHERE tk.owner_agent_id = ag.id AND tk.status = 'doing') AS has_doing, " .
+        "EXISTS (SELECT 1 FROM thread_agents ta JOIN threads t2 ON t2.id = ta.thread_id WHERE ta.agent_id = ag.id AND t2.status IN ('open','in_progress','waiting_approval')) AS has_open_thread " .
+        'FROM agents ag LEFT JOIN (SELECT agent_id, SUM(total_tokens) AS used_today FROM token_usage WHERE recorded_at >= ? AND recorded_at < ? GROUP BY agent_id) tu ON tu.agent_id = ag.id ' .
+        'ORDER BY ag.id'
+    );
+    $stmt->execute([$today . ' 00:00:00', $tomorrow . ' 00:00:00']);
+    $agents = $stmt->fetchAll();
+
+    $now = new DateTime('now', new DateTimeZone('UTC'));
+    $working = [];
+    $tokenWarnings = [];
+    // Ingen foreach-referens här: $working[] = $a med &$a hade gjort alla
+    // poster till alias av samma variabel (sista agenten).
+    foreach ($agents as $key => $a) {
+        $a['id'] = (int)$a['id'];
+        $a['used_today'] = (int)$a['used_today'];
+        $a['token_limit'] = $a['token_limit'] !== null ? (int)$a['token_limit'] : null;
+        $a['credit_limit_usd'] = $a['credit_limit_usd'] !== null ? (float)$a['credit_limit_usd'] : null;
+        $a['cost_total_usd'] = (float)($a['cost_total_usd'] ?? 0.0);
+        $doing = (int)$a['has_doing'] > 0;
+        $open = (int)$a['has_open_thread'] > 0;
+        $seen = null;
+        if (!empty($a['last_seen_at'])) {
+            try {
+                $seen = new DateTime($a['last_seen_at'], new DateTimeZone('UTC'));
+            } catch (Exception $ex) {
+                $seen = null;
+            }
+        }
+        $recent = $seen !== null && ($now->getTimestamp() - $seen->getTimestamp()) < 6 * 3600;
+        $longUnseen = $seen !== null && ($now->getTimestamp() - $seen->getTimestamp()) > 7 * 86400;
+        if (($a['status'] ?? 'active') === 'paused') {
+            $a['state'] = 'paused';
+        } elseif ($doing || ($open && $recent)) {
+            $a['state'] = 'working';
+        } elseif (!$open && !$doing && $longUnseen) {
+            $a['state'] = 'sleeping';
+        } else {
+            $a['state'] = 'awake';
+        }
+        // Aktiv tråd härleds från senast uppdaterade öppna tråd där agenten
+        // är ledare – annars där agenten skrev det senaste meddelandet.
+        // agents-tabellen har ingen egen koppling till aktiv tråd.
+        $a['active_thread'] = null;
+        foreach ($threads as $t) {
+            if ((int)($t['leader_agent_id'] ?? 0) === $a['id']) {
+                $a['active_thread'] = ['id' => (int)$t['id'], 'title' => $t['title']];
+                break;
+            }
+        }
+        if ($a['active_thread'] === null) {
+            foreach ($threads as $t) {
+                if (($t['last_author_name'] ?? '') === $a['name']) {
+                    $a['active_thread'] = ['id' => (int)$t['id'], 'title' => $t['title']];
+                    break;
+                }
+            }
+        }
+        if ($a['state'] === 'working') {
+            $working[] = $a;
+        }
+        if ($a['token_limit'] !== null || $a['credit_limit_usd'] !== null) {
+            $creditOut = $a['credit_limit_usd'] !== null && ($a['credit_limit_usd'] - $a['cost_total_usd']) <= 0;
+            if ($creditOut) {
+                // Slut kredit slår tokenvarning – en rad per agent.
+                $tokenWarnings[] = [
+                    'id' => $a['id'], 'name' => $a['name'], 'level' => 'crit',
+                    'used' => $a['used_today'], 'limit' => $a['token_limit'],
+                    'pct' => $a['token_limit'] ? (int)round($a['used_today'] / $a['token_limit'] * 100) : 0,
+                    'reset_at' => $a['reset_at'], 'reset_note' => $a['reset_note'],
+                    'reason' => 'credit',
+                ];
+            } elseif ($a['token_limit'] !== null) {
+                $level = token_level($a['used_today'], $a['token_limit']);
+                if ($level !== 'ok') {
+                    $tokenWarnings[] = [
+                        'id' => $a['id'], 'name' => $a['name'], 'level' => $level,
+                        'used' => $a['used_today'], 'limit' => $a['token_limit'],
+                        'pct' => (int)round($a['used_today'] / $a['token_limit'] * 100),
+                        'reset_at' => $a['reset_at'], 'reset_note' => $a['reset_note'],
+                        'reason' => 'tokens',
+                    ];
+                }
+            }
+        }
+        $agents[$key] = $a;
+    }
+
+    return [
+        'threads' => $threads,
+        'approval' => $approval,
+        'waiting_reply' => $waitingReply,
+        'waiting_reply_ids' => $waitingReplyIds,
+        'agents' => $agents,
+        'working' => $working,
+        'token_warnings' => $tokenWarnings,
+        'projects' => build_project_summary($threads, $waitingReplyIds),
+        'kpi' => [
+            'approval' => count($approval),
+            'reply' => count($waitingReply),
+            'working' => count($working),
+            'warnings' => count($tokenWarnings),
+        ],
+        'updated_at' => (new DateTime('now', new DateTimeZone('Europe/Stockholm')))->format('H:i:s'),
+    ];
+}
