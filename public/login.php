@@ -9,8 +9,37 @@ if (current_user()) {
     exit;
 }
 
+require __DIR__ . '/../src/google_login.php';
+header('Cache-Control: no-store');
+header('Cross-Origin-Opener-Policy: same-origin-allow-popups');
+
+function complete_login(array $user): void
+{
+    forget_device();
+    session_regenerate_id(true);
+    $_SESSION = ['user_id' => (int)$user['id']];
+    if (($_POST['remember'] ?? '') === '1') {
+        remember_device($user);
+    }
+    log_activity($user['email'], 'Loggade in');
+    header('Location: index.php', true, 303);
+    exit;
+}
+
 $error = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['credential'])) {
+    if (empty($_SESSION['csrf_token'])) {
+        header('Location: login.php', true, 303);
+        exit;
+    }
+    require_csrf();
+    $googleUser = google_login_user();
+    if ($googleUser) {
+        complete_login($googleUser);
+    }
+    $error = 'Google-inloggningen misslyckades. Kontrollera kontot eller använd ditt lösenord.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf();
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
     // Enkel spärr mot upprepade gissningar i samma session.
@@ -23,13 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$email]);
         $user = $stmt->fetch();
         if ($user && password_verify($password, $user['password_hash'])) {
-            session_regenerate_id(true);
-            $_SESSION['user_id'] = (int)$user['id'];
-            $_SESSION['login_attempts'] = 0;
-            $_SESSION['login_blocked_until'] = 0;
-            log_activity($user['email'], 'Loggade in');
-            header('Location: index.php');
-            exit;
+            complete_login($user);
         }
         $attempts++;
         $_SESSION['login_attempts'] = $attempts;
@@ -43,16 +66,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$_SESSION['google_nonce'] = bin2hex(random_bytes(32));
 page_head('Logga in', null);
 if ($error): ?><div class="error"><?php echo e($error); ?></div><?php endif; ?>
 <div class="card login-card">
+  <?php if (GOOGLE_WEB_CLIENT !== ''): ?>
+  <form method="post" action="login.php" id="google-login" hidden>
+    <?php echo csrf_field(); ?>
+    <input type="hidden" name="credential">
+    <input type="hidden" name="remember" value="0">
+  </form>
+  <div id="google-button" style="display:flex;justify-content:center"></div>
+  <script>
+    function setupGoogleLogin() {
+      google.accounts.id.initialize({
+        client_id: <?php echo json_encode(GOOGLE_WEB_CLIENT); ?>,
+        nonce: <?php echo json_encode($_SESSION['google_nonce']); ?>,
+        auto_select: false,
+        callback: function (response) {
+          const form = document.getElementById('google-login');
+          form.elements.credential.value = response.credential;
+          form.elements.remember.value = document.getElementById('remember').checked ? '1' : '0';
+          form.submit();
+        }
+      });
+      google.accounts.id.renderButton(document.getElementById('google-button'),
+        {theme: 'outline', size: 'large', text: 'signin_with', locale: 'sv', width: 248});
+    }
+  </script>
+  <script src="https://accounts.google.com/gsi/client?hl=sv" defer onload="setupGoogleLogin()"></script>
+  <?php endif; ?>
   <form method="post" action="login.php">
+    <?php echo csrf_field(); ?>
     <label for="email">E-post</label>
     <input type="email" id="email" name="email" required autocomplete="username">
     <label for="password">Lösenord</label>
     <input type="password" id="password" name="password" required autocomplete="current-password">
+    <label for="remember"><input type="checkbox" id="remember" name="remember" value="1"> Kom ihåg mig i 30 dagar</label>
     <p><button type="submit">Logga in</button></p>
   </form>
-  <p class="muted small">Endast Christopher har ett konto. Det finns ingen registrering här. Första kontot skapas med scripts/create_user.php, se README.md.</p>
+  <p class="muted small">Välj bara ”Kom ihåg mig” på din egen enhet.</p>
 </div>
 <?php page_foot(); ?>

@@ -49,6 +49,7 @@ session_set_cookie_params([
     'samesite' => 'Lax',
 ]);
 session_start();
+require_once __DIR__ . '/remember.php';
 
 function db(): PDO
 {
@@ -92,6 +93,15 @@ function config_value(string $key, $default = null)
 
 function current_user(): ?array
 {
+    if (isset($_SESSION['device_until']) && $_SESSION['device_until'] <= time()) {
+        $_SESSION = [];
+        forget_device();
+        return null;
+    }
+    if (empty($_SESSION['user_id']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+        && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'logout.php') {
+        restore_device();
+    }
     if (empty($_SESSION['user_id'])) {
         return null;
     }

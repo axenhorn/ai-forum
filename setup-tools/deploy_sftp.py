@@ -131,7 +131,16 @@ try:
     try:
         check_webroot(sftp)
         actions = []
-        for rel, path in sorted(files):
+        # Install sign-in dependencies before any PHP entry point references them.
+        def upload_order(item):
+            name = item[0]
+            if name.startswith('src/php-jwt/') or name == 'src/remember.php':
+                return (0, name)
+            if name in ('src/bootstrap.php', 'src/google_login.php'):
+                return (1, name)
+            return (2, name)
+
+        for rel, path in sorted(files, key=upload_order):
             remote = posixpath.join(ROOT, rel)
             current = ROOT
             for part in rel.split("/")[:-1]:

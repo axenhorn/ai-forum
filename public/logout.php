@@ -4,6 +4,7 @@ $user = current_user();
 if ($user) {
     log_activity($user['email'], 'Loggade ut');
 }
+forget_device();
 $_SESSION = [];
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
